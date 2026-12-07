@@ -4,7 +4,7 @@ import java.io.Serializable;
 
 public abstract class Person implements Identifiable, Serializable {
 
-    private String id;
+    private final String id;
     private String name;
     private String phone;
 
@@ -35,7 +35,4 @@ public abstract class Person implements Identifiable, Serializable {
         this.phone = phone;
     }
 
-    public void setId(String id) {
-        this.id = id;
-    }
 }
