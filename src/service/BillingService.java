@@ -52,6 +52,21 @@ public final class BillingService {
         return saveAndCopy(invoice);
     }
 
+    /** Adds the charges from one dispensing operation in a single invoice save. */
+    void addDispensingCharges(String invoiceId, List<InvoiceItem> charges) {
+        Invoice invoice = requireInvoice(invoiceId);
+        for (InvoiceItem charge : charges) {
+            invoice.addItem(charge);
+        }
+        invoices.save(invoice);
+    }
+
+    public Invoice cancelInvoice(String invoiceId, String reason) {
+        Invoice invoice = requireInvoice(invoiceId);
+        invoice.cancel(reason);
+        return saveAndCopy(invoice);
+    }
+
     public Invoice applyDiscount(String invoiceId, DiscountPolicy policy) {
         Invoice invoice = requireInvoice(invoiceId);
         invoice.setDiscountPolicy(policy);
@@ -79,6 +94,10 @@ public final class BillingService {
                 .filter(invoice -> invoice.remaining().signum() > 0)
                 .map(Invoice::copy)
                 .toList();
+    }
+
+    public List<Invoice> allInvoices() {
+        return invoices.findAll().stream().map(Invoice::copy).toList();
     }
 
     public List<Invoice> history(String patientId) {

@@ -89,6 +89,14 @@ public final class PharmacyService {
         return copyMedication(medication);
     }
 
+    /** Sets the recorded stock to the quantity counted in inventory. */
+    public Medication adjustStock(String medicationId, int actualQuantity) {
+        Medication medication = copyMedication(requireMedication(medicationId));
+        medication.setStock(actualQuantity);
+        medications.save(medication);
+        return copyMedication(medication);
+    }
+
     public Prescription reject(String prescriptionId, String reason) {
         Prescription prescription = requirePrescription(prescriptionId).copy();
         prescription.reject(reason);
@@ -166,6 +174,9 @@ public final class PharmacyService {
         Invoice invoice = billing.findById(prescription.getVisitId());
         if (invoice == null || !invoice.getPatientId().equals(prescription.getPatientId())) {
             throw new HospitalException("The visit invoice could not be found for this patient.");
+        }
+        if (invoice.isCancelled()) {
+            throw new HospitalException("The invoice for this visit has been cancelled.");
         }
         return invoice;
     }
