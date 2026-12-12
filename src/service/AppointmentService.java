@@ -11,6 +11,7 @@ public class AppointmentService {
     private final Repository<Appointment> appointmentRepository;
     private final Repository<Patient> patientRepository;
     private final Repository<Doctor> doctorRepository;
+    private final Repository<Department> departmentRepository;
 
     // Observer pattern
     private final List<DataListener> listeners = new ArrayList<>();
@@ -18,11 +19,13 @@ public class AppointmentService {
     public AppointmentService(
             Repository<Appointment> appointmentRepository,
             Repository<Patient> patientRepository,
-            Repository<Doctor> doctorRepository) {
+            Repository<Doctor> doctorRepository,
+            Repository<Department> departmentRepository) {
 
         this.appointmentRepository = appointmentRepository;
         this.patientRepository = patientRepository;
         this.doctorRepository = doctorRepository;
+        this.departmentRepository = departmentRepository;
     }
 
     // Register a listener
@@ -59,17 +62,16 @@ public class AppointmentService {
         LocalTime time = doctor.getStartTime();
 
         while (!time.plusMinutes(doctor.getSlotMinutes())
-                    .isAfter(doctor.getEndTime())) {
+                .isAfter(doctor.getEndTime())) {
 
-            LocalDateTime slot =
-                    LocalDateTime.of(date, time);
+            LocalDateTime slot = LocalDateTime.of(date, time);
 
             if (slot.isAfter(LocalDateTime.now())
                     && !hasConflict(
-                        doctorId,
-                        slot,
-                        doctor.getSlotMinutes(),
-                        null)) {
+                            doctorId,
+                            slot,
+                            doctor.getSlotMinutes(),
+                            null)) {
 
                 slots.add(slot);
             }
@@ -90,7 +92,7 @@ public class AppointmentService {
 
         if (patient == null) {
             throw new IllegalArgumentException(
-                "Patient does not exist");
+                    "Patient does not exist");
         }
 
         Doctor doctor = getActiveDoctor(doctorId);
@@ -98,13 +100,12 @@ public class AppointmentService {
         validateSlot(doctor, startTime, null);
 
         Appointment appointment = new Appointment(
-            UUID.randomUUID().toString(),
-            patientId,
-            doctorId,
-            startTime,
-            doctor.getSlotMinutes(),
-            AppointmentStatus.BOOKED
-        );
+                UUID.randomUUID().toString(),
+                patientId,
+                doctorId,
+                startTime,
+                doctor.getSlotMinutes(),
+                AppointmentStatus.BOOKED);
 
         appointmentRepository.save(appointment);
 
@@ -118,12 +119,11 @@ public class AppointmentService {
             String appointmentId,
             LocalDateTime newStartTime) {
 
-        Appointment appointment =
-                getAppointment(appointmentId);
+        Appointment appointment = getAppointment(appointmentId);
 
         if (appointment.getStatus() != AppointmentStatus.BOOKED) {
             throw new IllegalStateException(
-                "Only booked appointments can be rescheduled");
+                    "Only booked appointments can be rescheduled");
         }
 
         Doctor doctor = getActiveDoctor(
@@ -141,8 +141,7 @@ public class AppointmentService {
     // Cancel an appointment
     public void cancel(String appointmentId) {
 
-        Appointment appointment =
-                getAppointment(appointmentId);
+        Appointment appointment = getAppointment(appointmentId);
 
         appointment.changeStatus(
                 AppointmentStatus.CANCELLED);
@@ -152,11 +151,22 @@ public class AppointmentService {
         notifyListeners();
     }
 
+    public void markNoShow(String appointmentId) {
+
+        Appointment appointment = getAppointment(appointmentId);
+
+        appointment.changeStatus(
+                AppointmentStatus.NO_SHOW);
+
+        appointmentRepository.save(appointment);
+
+        notifyListeners();
+    }
+
     // Check in a patient
     public void checkIn(String appointmentId) {
 
-        Appointment appointment =
-                getAppointment(appointmentId);
+        Appointment appointment = getAppointment(appointmentId);
 
         appointment.changeStatus(
                 AppointmentStatus.CHECKED_IN);
@@ -166,15 +176,90 @@ public class AppointmentService {
         notifyListeners();
     }
 
+    public List<Appointment> forPatient(String patientId) {
+
+        List<Appointment> result = new ArrayList<>();
+
+        for (Appointment a : appointmentRepository.findAll()) {
+            if (a.getPatientId().equals(patientId)) {
+                result.add(a);
+            }
+        }
+
+        return result;
+    }
+
+    public List<Appointment> forDoctor(String doctorId) {
+
+        List<Appointment> result = new ArrayList<>();
+
+        for (Appointment a : appointmentRepository.findAll()) {
+            if (a.getDoctorId().equals(doctorId)) {
+                result.add(a);
+            }
+        }
+
+        return result;
+    }
+
+    public List<Doctor> activeDoctors(String departmentId) {
+
+        List<Doctor> result = new ArrayList<>();
+
+        for (Doctor d : doctorRepository.findAll()) {
+            if (d.getDepartmentId().equals(departmentId)) {
+                result.add(d);
+            }
+        }
+
+        return result;
+    }
+
+    public Doctor findDoctor(String doctorId) {
+        return doctorRepository.findById(doctorId);
+    }
+
+    public List<Department> departments() {
+        return departmentRepository.findAll();
+    }
+    public LocalDate lastVisit(String patientId) {
+
+    LocalDate lastDate = null;
+
+    // Get all appointments
+    List<Appointment> appointments = appointmentRepository.findAll();
+
+    // Check every appointment
+    for (Appointment appointment : appointments) {
+
+        // Check if this appointment belongs to the patient
+        if (appointment.getPatientId().equals(patientId)) {
+
+            // Check if the appointment is completed
+            if (appointment.getStatus() == AppointmentStatus.COMPLETED) {
+
+                // Get the appointment date
+                LocalDate appointmentDate = appointment.getStartTime().toLocalDate();
+
+                // Keep the latest date
+                if (lastDate == null || appointmentDate.isAfter(lastDate)) {
+                    lastDate = appointmentDate;
+                }
+            }
+        }
+    }
+
+    return lastDate;
+}
+
     // Get an existing appointment
     private Appointment getAppointment(String id) {
 
-        Appointment appointment =
-                appointmentRepository.findById(id);
+        Appointment appointment = appointmentRepository.findById(id);
 
         if (appointment == null) {
             throw new IllegalArgumentException(
-                "Appointment not found");
+                    "Appointment not found");
         }
 
         return appointment;
@@ -187,12 +272,12 @@ public class AppointmentService {
 
         if (doctor == null) {
             throw new IllegalArgumentException(
-                "Doctor does not exist");
+                    "Doctor does not exist");
         }
 
         if (!doctor.isActive()) {
             throw new IllegalStateException(
-                "Doctor is inactive");
+                    "Doctor is inactive");
         }
 
         return doctor;
@@ -208,12 +293,12 @@ public class AppointmentService {
                 !startTime.isAfter(LocalDateTime.now())) {
 
             throw new IllegalArgumentException(
-                "Appointment must be in the future");
+                    "Appointment must be in the future");
         }
 
         if (!doctor.worksOn(startTime.getDayOfWeek())) {
             throw new IllegalArgumentException(
-                "Doctor does not work on this day");
+                    "Doctor does not work on this day");
         }
 
         LocalTime start = startTime.toLocalTime();
@@ -225,7 +310,7 @@ public class AppointmentService {
                 || end.isAfter(doctor.getEndTime())) {
 
             throw new IllegalArgumentException(
-                "Appointment is outside working hours");
+                    "Appointment is outside working hours");
         }
 
         if (hasConflict(
@@ -235,7 +320,7 @@ public class AppointmentService {
                 ignoredAppointmentId)) {
 
             throw new IllegalStateException(
-                "This appointment slot is already occupied");
+                    "This appointment slot is already occupied");
         }
     }
 
