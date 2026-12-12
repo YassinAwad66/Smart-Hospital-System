@@ -1,14 +1,16 @@
 package model;
 
-public class Appointment {
+import java.time.LocalDateTime;
+
+public class Appointment implements Identifiable {
     private final String id;
     private String patientId;
     private String doctorId;
-    private String startTime;
+    private LocalDateTime startTime;
     private int duration; // in minutes
     private AppointmentStatus status;
 
-    public Appointment(String id, String patientId, String doctorId, String startTime, int duration, AppointmentStatus status) {
+    public Appointment(String id, String patientId, String doctorId, LocalDateTime startTime, int duration, AppointmentStatus status) {
         this.id = id;
         this.patientId = patientId;
         this.doctorId = doctorId;
@@ -18,6 +20,7 @@ public class Appointment {
     }
 
     // Getters and setters
+    @Override 
     public String getId() {
         return id;
     }
@@ -38,11 +41,11 @@ public class Appointment {
         this.doctorId = doctorId;
     }
 
-    public String getStartTime() {
+    public LocalDateTime getStartTime() {
         return startTime;
     }
 
-    public void setStartTime(String startTime) {
+    public void setStartTime(LocalDateTime startTime) {
         this.startTime = startTime;
     }
 
