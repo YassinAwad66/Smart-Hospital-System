@@ -139,4 +139,19 @@ public final class BillingService {
         }
         return id.strip();
     }
+    //added
+    void rollbackNewInvoice(String invoiceId) {
+    Invoice invoice = invoices.findById(invoiceId);
+
+    if (invoice == null) {
+        return;
+    }
+
+    if (!invoice.getPayments().isEmpty()) {
+        throw new HospitalException(
+                "Cannot roll back an invoice that already has payments.");
+    }
+
+    invoices.delete(invoiceId);
+}
 }

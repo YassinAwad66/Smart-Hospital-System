@@ -222,38 +222,39 @@ public class AppointmentService {
     public List<Department> departments() {
         return departmentRepository.findAll();
     }
+
     public LocalDate lastVisit(String patientId) {
 
-    LocalDate lastDate = null;
+        LocalDate lastDate = null;
 
-    // Get all appointments
-    List<Appointment> appointments = appointmentRepository.findAll();
+        // Get all appointments
+        List<Appointment> appointments = appointmentRepository.findAll();
 
-    // Check every appointment
-    for (Appointment appointment : appointments) {
+        // Check every appointment
+        for (Appointment appointment : appointments) {
 
-        // Check if this appointment belongs to the patient
-        if (appointment.getPatientId().equals(patientId)) {
+            // Check if this appointment belongs to the patient
+            if (appointment.getPatientId().equals(patientId)) {
 
-            // Check if the appointment is completed
-            if (appointment.getStatus() == AppointmentStatus.COMPLETED) {
+                // Check if the appointment is completed
+                if (appointment.getStatus() == AppointmentStatus.COMPLETED) {
 
-                // Get the appointment date
-                LocalDate appointmentDate = appointment.getStartTime().toLocalDate();
+                    // Get the appointment date
+                    LocalDate appointmentDate = appointment.getStartTime().toLocalDate();
 
-                // Keep the latest date
-                if (lastDate == null || appointmentDate.isAfter(lastDate)) {
-                    lastDate = appointmentDate;
+                    // Keep the latest date
+                    if (lastDate == null || appointmentDate.isAfter(lastDate)) {
+                        lastDate = appointmentDate;
+                    }
                 }
             }
         }
+
+        return lastDate;
     }
 
-    return lastDate;
-}
-
     // Get an existing appointment
-    private Appointment getAppointment(String id) {
+    public Appointment getAppointment(String id) {
 
         Appointment appointment = appointmentRepository.findById(id);
 
@@ -363,5 +364,32 @@ public class AppointmentService {
         }
 
         return false;
+    }
+
+    // added
+    public void startVisit(String appointmentId) {
+        Appointment appointment = getAppointment(appointmentId);
+
+        if (appointment.getStatus() != AppointmentStatus.CHECKED_IN) {
+            throw new IllegalStateException(
+                    "Appointment must be checked in before the consultation starts.");
+        }
+
+        appointment.changeStatus(AppointmentStatus.IN_PROGRESS);
+        appointmentRepository.save(appointment);
+        notifyListeners();
+    }
+
+    public void completeVisit(String appointmentId) {
+        Appointment appointment = getAppointment(appointmentId);
+
+        if (appointment.getStatus() != AppointmentStatus.IN_PROGRESS) {
+            throw new IllegalStateException(
+                    "Only an in-progress appointment can be completed.");
+        }
+
+        appointment.changeStatus(AppointmentStatus.COMPLETED);
+        appointmentRepository.save(appointment);
+        notifyListeners();
     }
 }
