@@ -38,7 +38,6 @@ public final class PharmacyPanel extends JPanel {
     private final JButton reject = button("Reject", false);
     private final JButton link = button("Link visit", false);
     private final JButton stock = button("Add stock", true);
-    private final JButton adjust = button("Adjust stock", false);
     private final JLabel medicationTitle = label("Select a medication", 21, true, INK);
     private final JLabel medicationMeta = label("—", 13, false, MUTED);
     private final JLabel medicationStock = label("—", 18, true, INK);
@@ -82,7 +81,6 @@ public final class PharmacyPanel extends JPanel {
         reject.addActionListener(event -> runAction(this, this::reject));
         link.addActionListener(event -> runAction(this, this::link));
         stock.addActionListener(event -> runAction(this, this::addStock));
-        adjust.addActionListener(event -> runAction(this, this::adjustStock));
         runAction(this, this::refresh);
     }
 
@@ -171,7 +169,6 @@ public final class PharmacyPanel extends JPanel {
         details.add(fields, BorderLayout.NORTH);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.TRAILING, 8, 0));
         actions.setOpaque(false);
-        actions.add(adjust);
         actions.add(stock);
         details.add(actions, BorderLayout.SOUTH);
         return split(list, details, 540);
@@ -212,7 +209,6 @@ public final class PharmacyPanel extends JPanel {
         String id = selectedId(inventoryTable);
         Medication medication = id == null ? null : byId.get(id);
         stock.setEnabled(medication != null);
-        adjust.setEnabled(medication != null);
         if (medication == null) {
             medicationTitle.setText("Select a medication");
             medicationMeta.setText("—");
@@ -353,22 +349,6 @@ public final class PharmacyPanel extends JPanel {
         Medication result = service.addStock(id, integer(quantity, "Quantity"));
         refresh();
         feedback.setText(result.getName() + " now has " + result.getStock() + " units in stock.");
-    }
-
-    private void adjustStock() {
-        String id = selectedId(inventoryTable);
-        Medication medication = id == null ? null : byId.get(id);
-        if (medication == null) return;
-
-        JTextField quantity = field(12);
-        quantity.setText(Integer.toString(medication.getStock()));
-        quantity.selectAll();
-        JPanel fields = form("Actual quantity in stock", quantity);
-        if (!confirm(this, "Adjust stock · " + medication.getName(), fields)) return;
-
-        Medication updated = service.adjustStock(id, integer(quantity, "Stock quantity"));
-        refresh();
-        feedback.setText(updated.getName() + " now has " + updated.getStock() + " units in stock.");
     }
 
     private void addMedication() {

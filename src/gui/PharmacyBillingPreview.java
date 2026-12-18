@@ -1,6 +1,7 @@
 package gui;
 
 import data.FileRepository;
+import exceptions.HospitalException;
 import model.Invoice;
 import model.InvoiceItem;
 import model.Medication;
@@ -15,28 +16,33 @@ import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
 import static gui.PharmacyBillingUi.*;
 
 public final class PharmacyBillingPreview {
+    private static final Path DATA_DIRECTORY = Path.of("database", "pharmacy-preview");
+
     private PharmacyBillingPreview() {}
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             try {
-                JFrame frame = new JFrame("Smart Hospital | Pharmacy & Billing");
+                JPanel workspace = createWorkspace();
+                JFrame frame = new JFrame("Smart Hospital | Pharmacy & Billing Preview");
                 frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-                frame.setContentPane(createWorkspace());
+                frame.setContentPane(workspace);
                 frame.setMinimumSize(new Dimension(1050, 650));
                 frame.setSize(1270, 780);
                 frame.setLocationRelativeTo(null);
                 frame.setVisible(true);
-            } catch (IOException error) {
+            } catch (IOException | HospitalException error) {
                 JOptionPane.showMessageDialog(null, error.getMessage(), "Preview data unavailable",
                         JOptionPane.ERROR_MESSAGE);
             }
@@ -44,15 +50,10 @@ public final class PharmacyBillingPreview {
     }
 
     static JPanel createWorkspace() throws IOException {
-        Path temp = Files.createTempDirectory("smart-hospital-preview-");
-        temp.toFile().deleteOnExit();
-        Path invoiceFile = sampleFile(temp, "invoices.dat");
-        Path stockFile = sampleFile(temp, "stock.dat");
-        Path prescriptionFile = sampleFile(temp, "prescriptions.dat");
-        BillingService billing = new BillingService(new FileRepository<Invoice>(invoiceFile));
-        PharmacyService pharmacy = new PharmacyService(new FileRepository<Medication>(stockFile),
-                new FileRepository<Prescription>(prescriptionFile), billing);
-        seed(billing, pharmacy);
+        initializeData();
+        PreviewServices services = openServices(DATA_DIRECTORY);
+        BillingService billing = services.billing();
+        PharmacyService pharmacy = services.pharmacy();
 
         JPanel root = new JPanel(new BorderLayout());
         JPanel navigation = stack();
@@ -84,7 +85,7 @@ public final class PharmacyBillingPreview {
         navigation.add(Box.createVerticalStrut(7));
         navigation.add(billingTab);
         navigation.add(Box.createVerticalGlue());
-        navigation.add(label("Demo data", 12, false, LIGHT_MUTED));
+        navigation.add(label("Saved demo data", 12, false, LIGHT_MUTED));
         root.add(navigation, BorderLayout.WEST);
 
         CardLayout layout = new CardLayout();
@@ -153,11 +154,42 @@ public final class PharmacyBillingPreview {
         return button;
     }
 
-    private static Path sampleFile(Path directory, String name) {
-        Path file = directory.resolve(name);
-        file.toFile().deleteOnExit();
-        return file;
+    private static PreviewServices openServices(Path directory) {
+        BillingService billing = new BillingService(
+                new FileRepository<Invoice>(directory.resolve("invoices.dat")));
+        PharmacyService pharmacy = new PharmacyService(
+                new FileRepository<Medication>(directory.resolve("stock.dat")),
+                new FileRepository<Prescription>(directory.resolve("prescriptions.dat")), billing);
+        return new PreviewServices(billing, pharmacy);
     }
+
+    private static void initializeData() throws IOException {
+        if (Files.isDirectory(DATA_DIRECTORY)) return;
+
+        Path parent = Files.createDirectories(DATA_DIRECTORY.getParent());
+        Path staging = Files.createTempDirectory(parent, ".pharmacy-preview-");
+        boolean installed = false;
+        try {
+            PreviewServices services = openServices(staging);
+            seed(services.billing(), services.pharmacy());
+            try {
+                Files.move(staging, DATA_DIRECTORY);
+                installed = true;
+            } catch (FileAlreadyExistsException otherInstanceInitialized) {
+                if (!Files.isDirectory(DATA_DIRECTORY)) throw otherInstanceInitialized;
+            }
+        } finally {
+            if (!installed) {
+                try (var paths = Files.walk(staging)) {
+                    for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                        Files.delete(path);
+                    }
+                }
+            }
+        }
+    }
+
+    private record PreviewServices(BillingService billing, PharmacyService pharmacy) {}
 
     private static void seed(BillingService billing, PharmacyService pharmacy) {
         LocalDate today = LocalDate.now();

@@ -89,14 +89,6 @@ public final class PharmacyService {
         return copyMedication(medication);
     }
 
-    /** Sets the recorded stock to the quantity counted in inventory. */
-    public Medication adjustStock(String medicationId, int actualQuantity) {
-        Medication medication = copyMedication(requireMedication(medicationId));
-        medication.setStock(actualQuantity);
-        medications.save(medication);
-        return copyMedication(medication);
-    }
-
     public Prescription reject(String prescriptionId, String reason) {
         Prescription prescription = requirePrescription(prescriptionId).copy();
         prescription.reject(reason);
@@ -203,23 +195,4 @@ public final class PharmacyService {
     }
 
     private record StockChange(Medication original, Medication updated) {}
-    //added
-    void rollbackSubmittedPrescription(String prescriptionId) {
-    Prescription prescription = prescriptions.findById(prescriptionId);
-
-    if (prescription == null) {
-        return;
-    }
-
-    boolean hasDispensedItems = prescription.getItems().stream()
-            .anyMatch(item -> item.getDispensed() > 0);
-
-    if (prescription.getStatus() != Prescription.Status.PENDING
-            || hasDispensedItems) {
-        throw new HospitalException(
-                "Cannot roll back a prescription that is no longer pending.");
-    }
-
-    prescriptions.delete(prescriptionId);
-}
 }

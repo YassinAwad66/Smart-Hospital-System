@@ -21,7 +21,8 @@ public class Medication implements Identifiable, Serializable {
         this.id = requireText(id, "Medication ID");
         setName(name);
         setCategory(category);
-        setStock(stock);
+        if (stock < 0) throw new HospitalException("Stock cannot be negative.");
+        this.stock = stock;
         setReorderLevel(reorderLevel);
         setPrice(price);
     }
@@ -36,11 +37,6 @@ public class Medication implements Identifiable, Serializable {
 
     public void setName(String name) { this.name = requireText(name, "Medication name"); }
     public void setCategory(String category) { this.category = requireText(category, "Medication category"); }
-
-    public void setStock(int stock) {
-        if (stock < 0) throw new HospitalException("Stock cannot be negative.");
-        this.stock = stock;
-    }
 
     public void setReorderLevel(int reorderLevel) {
         if (reorderLevel < 0) throw new HospitalException("Reorder level cannot be negative.");
