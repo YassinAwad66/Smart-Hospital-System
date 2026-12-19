@@ -193,19 +193,19 @@ public final class PharmacyBillingPreview {
 
     private static void seed(BillingService billing, PharmacyService pharmacy) {
         LocalDate today = LocalDate.now();
-        pharmacy.addMedication(new Medication("MED-101", "Paracetamol", "Pain relief", 64, 15, money("1.50")));
-        pharmacy.addMedication(new Medication("MED-208", "Cetirizine", "Allergy", 6, 10, money("2.25")));
-        pharmacy.addMedication(new Medication("MED-310", "Oral Rehydration Salts", "Hydration", 38, 12, money("3.50")));
-        pharmacy.addMedication(new Medication("MED-412", "Saline Nasal Spray", "Respiratory", 0, 8, money("24.00")));
-        pharmacy.addMedication(new Medication("MED-530", "Vitamin D", "Supplements", 26, 8, money("4.75")));
+        checkDemoSave(pharmacy.addMedication(new Medication("MED-101", "Paracetamol", "Pain relief", 64, 15, money("1.50"))));
+        checkDemoSave(pharmacy.addMedication(new Medication("MED-208", "Cetirizine", "Allergy", 6, 10, money("2.25"))));
+        checkDemoSave(pharmacy.addMedication(new Medication("MED-310", "Oral Rehydration Salts", "Hydration", 38, 12, money("3.50"))));
+        checkDemoSave(pharmacy.addMedication(new Medication("MED-412", "Saline Nasal Spray", "Respiratory", 0, 8, money("24.00"))));
+        checkDemoSave(pharmacy.addMedication(new Medication("MED-530", "Vitamin D", "Supplements", 26, 8, money("4.75"))));
 
         billing.createInvoice("V-1041", "PT-1204", money("250"), List.of(
                 new InvoiceItem("Laboratory screening", 1, money("120"))));
         billing.createInvoice("V-1042", "PT-1218", money("220"), List.of());
         billing.createInvoice("V-1043", "PT-1240", money("180"), List.of());
         billing.createInvoice("V-1044", "PT-1245", money("240"), List.of());
-        billing.pay("V-1041", new Payment("PAY-3041", money("150"), "Cash", today));
-        billing.pay("V-1043", new Payment("PAY-3042", money("180"), "Card", today));
+        checkDemoSave(billing.pay("V-1041", new Payment("PAY-3041", money("150"), "Cash", today)));
+        checkDemoSave(billing.pay("V-1043", new Payment("PAY-3042", money("180"), "Card", today)));
 
         pharmacy.submit(new Prescription("RX-1031", "PT-1204", "DR-014", List.of(
                 new PrescriptionItem("MED-101", 12, "As prescribed", "Per order", "3 days", ""),
@@ -214,7 +214,11 @@ public final class PharmacyBillingPreview {
                 new PrescriptionItem("MED-208", 6, "As prescribed", "Per order", "3 days", "")), today, "V-1042"));
         pharmacy.submit(new Prescription("RX-1033", "PT-1245", "DR-011", List.of(
                 new PrescriptionItem("MED-530", 10, "As prescribed", "Per order", "5 days", "")), today, "V-1044"));
-        pharmacy.dispense("RX-1032", Map.of(0, 2));
+        checkDemoSave(pharmacy.dispense("RX-1032", Map.of(0, 2)));
+    }
+
+    private static void checkDemoSave(String error) {
+        if (error != null) throw new IllegalStateException(error);
     }
 
     private static BigDecimal money(String value) {

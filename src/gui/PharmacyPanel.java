@@ -4,9 +4,11 @@ import model.Medication;
 import model.Prescription;
 import model.PrescriptionItem;
 import service.PharmacyService;
+import validation.Validator;
 
 import javax.swing.*;
 import java.awt.*;
+import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -280,6 +282,7 @@ public final class PharmacyPanel extends JPanel {
             Medication medication = byId.get(line.getMedicationId());
             int available = medication == null ? 0 : medication.getStock();
             JSpinner quantity = new JSpinner(new SpinnerNumberModel(0, 0, Math.min(available, line.remaining()), 1));
+            quantity.setEditor(new JSpinner.NumberEditor(quantity, "0"));
             UIKit.styleTextField(((JSpinner.DefaultEditor) quantity.getEditor()).getTextField());
             JPanel row = flat(new BorderLayout(14, 4));
             JLabel description = label(name(line) + "  •  " + line.remaining() + " remaining  •  " + available + " in stock", 13, true, INK);
@@ -305,16 +308,21 @@ public final class PharmacyPanel extends JPanel {
         content.setPreferredSize(new Dimension(490, Math.min(360, 45 + spinners.size() * 69)));
         if (!confirm(this, "Dispense prescription " + rx.getId(), content)) return;
         Map<Integer, Integer> quantities = new LinkedHashMap<>();
-        spinners.forEach((index, spinner) -> {
-            try {
-                spinner.commitEdit();
-            } catch (java.text.ParseException error) {
-                throw new IllegalArgumentException("Enter a whole quantity within the available stock.");
+        for (var entry : spinners.entrySet()) {
+            JSpinner spinner = entry.getValue();
+            String text = ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField().getText();
+            if (showValidation(this, Validator.wholeNumber(text, "Dispensing quantity"))) return;
+            int value = Integer.parseInt(text.trim());
+            int maximum = (Integer) ((SpinnerNumberModel) spinner.getModel()).getMaximum();
+            if (value > maximum) {
+                showValidation(this, "Quantity exceeds the available stock or the prescription remainder.");
+                return;
             }
-            int value = (Integer) spinner.getValue();
-            if (value > 0) quantities.put(index, value);
-        });
-        Prescription result = service.dispense(rx.getId(), quantities);
+            if (value > 0) quantities.put(entry.getKey(), value);
+        }
+        String outcome = service.dispense(rx.getId(), quantities);
+        if (showValidation(this, outcome)) return;
+        Prescription result = service.findPrescription(rx.getId());
         refresh();
         feedback.setText(result.getStatus() == Prescription.Status.DISPENSED
                 ? "Prescription dispensed. The visit invoice was updated."
@@ -326,7 +334,9 @@ public final class PharmacyPanel extends JPanel {
         if (rx == null) return;
         JTextField reason = field(24);
         if (!confirm(this, "Reject prescription " + rx.getId(), form("Reason", reason))) return;
-        service.reject(rx.getId(), reason.getText());
+        if (showValidation(this, Validator.required(reason.getText(), "Rejection reason"))) return;
+        String outcome = service.reject(rx.getId(), reason.getText());
+        if (showValidation(this, outcome)) return;
         refresh();
         feedback.setText("Prescription " + rx.getId() + " was rejected.");
     }
@@ -336,7 +346,9 @@ public final class PharmacyPanel extends JPanel {
         if (rx == null) return;
         JTextField visit = field(20);
         if (!confirm(this, "Link prescription to a visit", form("Visit ID", visit))) return;
-        service.linkToVisit(rx.getId(), visit.getText());
+        if (showValidation(this, Validator.required(visit.getText(), "Visit ID"))) return;
+        String outcome = service.linkToVisit(rx.getId(), visit.getText());
+        if (showValidation(this, outcome)) return;
         refresh();
         feedback.setText("Prescription linked to the visit.");
     }
@@ -346,8 +358,13 @@ public final class PharmacyPanel extends JPanel {
         if (id == null) return;
         JTextField quantity = field(12);
         if (!confirm(this, "Add stock · " + byId.get(id).getName(), form("Quantity to add", quantity))) return;
-        Medication result = service.addStock(id, integer(quantity, "Quantity"));
+        if (showValidation(this, Validator.wholeNumber(quantity.getText(), "Quantity"))) return;
+        int count = Integer.parseInt(quantity.getText().trim());
+        if (showValidation(this, Validator.positive(count, "Quantity"))) return;
+        String outcome = service.addStock(id, count);
+        if (showValidation(this, outcome)) return;
         refresh();
+        Medication result = byId.get(id);
         feedback.setText(result.getName() + " now has " + result.getStock() + " units in stock.");
     }
 
@@ -358,8 +375,15 @@ public final class PharmacyPanel extends JPanel {
         reorder.setText("0");
         if (!confirm(this, "Add medication", form("Medication ID", id, "Name", name, "Category", category,
                 "Opening stock", stock, "Reorder level", reorder, "Unit price", price))) return;
-        service.addMedication(new Medication(id.getText(), name.getText(), category.getText(),
-                integer(stock, "Opening stock"), integer(reorder, "Reorder level"), decimal(price, "Unit price")));
+        String error = Validator.firstError(Validator.required(id.getText(), "Medication ID"),
+                Validator.required(name.getText(), "Medication name"), Validator.required(category.getText(), "Category"),
+                Validator.wholeNumber(stock.getText(), "Opening stock"),
+                Validator.wholeNumber(reorder.getText(), "Reorder level"), Validator.number(price.getText(), "Unit price"));
+        if (showValidation(this, error)) return;
+        String outcome = service.addMedication(id.getText(), name.getText(), category.getText(),
+                Integer.parseInt(stock.getText().trim()), Integer.parseInt(reorder.getText().trim()),
+                new BigDecimal(price.getText().trim()));
+        if (showValidation(this, outcome)) return;
         refresh();
         feedback.setText("Medication added to inventory.");
     }
