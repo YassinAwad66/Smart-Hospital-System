@@ -1,277 +1,196 @@
 package gui;
 
-import service.DashboardService;
 import model.Appointment;
 import model.Medication;
+import service.DashboardService;
 
 import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
 import javax.swing.border.EmptyBorder;
-
+import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Map;
+import java.util.Objects;
+import java.util.SortedMap;
+import java.util.TreeMap;
 
 public class DashboardPanel extends JPanel {
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
 
     private final DashboardService dashboardService;
-
     private final JLabel appointmentsCount = new JLabel();
     private final JLabel completedCount = new JLabel();
-    private final JLabel revenueCount = new JLabel();
+    private final JLabel revenue = new JLabel();
     private final JLabel lowStockCount = new JLabel();
-
-    private final JTable scheduleTable = new JTable();
-    private final DefaultTableModel scheduleModel;
-
-    private final DefaultListModel<String> stockModel =
-            new DefaultListModel<>();
-
+    private final DefaultListModel<String> stockModel = new DefaultListModel<>();
     private final WeeklyChart weeklyChart = new WeeklyChart();
+    private final DefaultTableModel scheduleModel = new DefaultTableModel(
+            new String[]{"Patient ID", "Doctor ID", "Time", "Status"}, 0) {
+        @Override
+        public boolean isCellEditable(int row, int column) {
+            return false;
+        }
+    };
 
     public DashboardPanel(DashboardService dashboardService) {
-
-        this.dashboardService = dashboardService;
-
-        setLayout(new BorderLayout(15, 15));
-        UIKit.stylePanel(this);
+        this.dashboardService = Objects.requireNonNull(dashboardService);
+        setLayout(new BorderLayout(0, 14));
         setBorder(new EmptyBorder(20, 20, 20, 20));
+        UIKit.stylePanel(this);
 
-        // Header
-        JPanel header = new JPanel(new BorderLayout());
-        UIKit.stylePanel(header);
-
-        JLabel title = new JLabel("Hospital Dashboard");
-        UIKit.styleTitle(title);
-
-        JButton refreshButton = new JButton("Refresh");
-        UIKit.stylePrimaryButton(refreshButton);
-
-        header.add(title, BorderLayout.WEST);
-        header.add(refreshButton, BorderLayout.EAST);
-
-        // Statistics cards
-        JPanel cards = new JPanel(
-                new GridLayout(1, 4, 12, 12));
-
-        UIKit.stylePanel(cards);
-
-        cards.add(createCard(
-                "Today's Appointments", appointmentsCount));
-
-        cards.add(createCard(
-                "Completed Visits", completedCount));
-
-        cards.add(createCard(
-                "Today's Revenue", revenueCount));
-
-        cards.add(createCard(
-                "Low Stock", lowStockCount));
-
-        JPanel topPanel = new JPanel(
-                new BorderLayout(0, 15));
-
-        UIKit.stylePanel(topPanel);
-
-        topPanel.add(header, BorderLayout.NORTH);
-        topPanel.add(cards, BorderLayout.CENTER);
-
-        add(topPanel, BorderLayout.NORTH);
-
-        // Today's schedule
-        scheduleModel = new DefaultTableModel(
-                new String[]{
-                        "Patient ID",
-                        "Doctor ID",
-                        "Time",
-                        "Status"
-                }, 0) {
-
-            @Override
-            public boolean isCellEditable(
-                    int row, int column) {
-                return false;
-            }
-        };
-
-        scheduleTable.setModel(scheduleModel);
-        UIKit.styleTable(scheduleTable);
-        scheduleTable.setAutoCreateRowSorter(true);
-
-        JLabel scheduleTitle =
-                new JLabel("Today's Schedule");
-
-        UIKit.styleHeading(scheduleTitle);
-
-        JPanel schedulePanel = new JPanel(
-                new BorderLayout(0, 10));
-
-        UIKit.styleCard(schedulePanel);
-
-        JScrollPane scheduleScroll =
-                new JScrollPane(scheduleTable);
-
-        scheduleScroll.getViewport().setBackground(
-                UIKit.SURFACE_COLOR);
-
-        schedulePanel.add(
-                scheduleTitle, BorderLayout.NORTH);
-
-        schedulePanel.add(
-                scheduleScroll, BorderLayout.CENTER);
-
-        // Weekly chart
-        JPanel chartPanel = new JPanel(
-                new BorderLayout(0, 10));
-
-        UIKit.styleCard(chartPanel);
-
-        JLabel chartTitle =
-                new JLabel("Weekly Appointments");
-
-        UIKit.styleHeading(chartTitle);
-
-        chartPanel.add(chartTitle, BorderLayout.NORTH);
-        chartPanel.add(weeklyChart, BorderLayout.CENTER);
-
-        // Main dashboard content
-        JPanel content = new JPanel(
-                new GridLayout(2, 1, 0, 15));
-
-        UIKit.stylePanel(content);
-
-        content.add(chartPanel);
-        content.add(schedulePanel);
-
-        add(content, BorderLayout.CENTER);
-
-        // Low stock list
-        JPanel stockPanel = new JPanel(
-                new BorderLayout(0, 8));
-
-        UIKit.styleCard(stockPanel);
-
-        JLabel stockTitle = new JLabel("Low Stock Medications");
-        UIKit.styleHeading(stockTitle);
-
-        JList<String> stockList = new JList<>(stockModel);
-
-        stockList.setFont(UIKit.BODY_FONT);
-        stockList.setBackground(UIKit.SURFACE_COLOR);
-        stockList.setForeground(UIKit.TEXT_COLOR);
-
-        stockPanel.add(stockTitle, BorderLayout.NORTH);
-        stockPanel.add(
-                new JScrollPane(stockList),
-                BorderLayout.CENTER);
-
-        stockPanel.setPreferredSize(
-                new Dimension(0, 130));
-
-        add(stockPanel, BorderLayout.SOUTH);
-
-        refreshButton.addActionListener(
-                e -> refreshDashboard());
+        JPanel top = new JPanel(new BorderLayout(0, 14));
+        top.setOpaque(false);
+        top.add(createHeader(), BorderLayout.NORTH);
+        top.add(createStats(), BorderLayout.CENTER);
+        add(top, BorderLayout.NORTH);
+        add(createContent(), BorderLayout.CENTER);
 
         refreshDashboard();
     }
 
-    private JPanel createCard(
-            String title, JLabel valueLabel) {
+    private JPanel createHeader() {
+        JLabel title = new JLabel("Hospital Dashboard");
+        UIKit.styleTitle(title);
+        JButton refresh = new JButton("Refresh");
+        UIKit.stylePrimaryButton(refresh);
+        refresh.addActionListener(event -> refreshDashboard());
 
-        JPanel card = new JPanel(
-                new BorderLayout(0, 8));
+        JPanel header = new JPanel(new BorderLayout(12, 0));
+        header.setOpaque(false);
+        header.add(title, BorderLayout.LINE_START);
+        header.add(refresh, BorderLayout.LINE_END);
+        return header;
+    }
 
+    private JPanel createStats() {
+        JPanel cards = new JPanel(new GridLayout(1, 4, 12, 0));
+        cards.setOpaque(false);
+        cards.add(createStat("Today's appointments", appointmentsCount));
+        cards.add(createStat("Completed visits", completedCount));
+        cards.add(createStat("Today's revenue", revenue));
+        cards.add(createStat("Low stock", lowStockCount));
+        return cards;
+    }
+
+    private JPanel createContent() {
+        JTable schedule = new JTable(scheduleModel);
+        UIKit.styleTable(schedule);
+        schedule.setAutoCreateRowSorter(true);
+        schedule.getAccessibleContext().setAccessibleName("Today's schedule");
+
+        JList<String> stock = new JList<>(stockModel);
+        stock.setFont(UIKit.BODY_FONT);
+        stock.setBackground(UIKit.SURFACE_COLOR);
+        stock.setForeground(UIKit.TEXT_COLOR);
+        stock.setSelectionBackground(UIKit.PRIMARY_COLOR);
+        stock.setSelectionForeground(UIKit.TEXT_COLOR);
+        stock.getAccessibleContext().setAccessibleName("Low stock medications");
+
+        JPanel rightColumn = new JPanel(new GridLayout(2, 1, 0, 12));
+        rightColumn.setOpaque(false);
+        rightColumn.add(createSection("Weekly appointments", weeklyChart));
+        rightColumn.add(createSection("Low stock medications", scroll(stock)));
+
+        JPanel content = new JPanel(new GridBagLayout());
+        content.setOpaque(false);
+        GridBagConstraints constraints = new GridBagConstraints();
+        constraints.gridy = 0;
+        constraints.weightx = 0.6;
+        constraints.weighty = 1;
+        constraints.fill = GridBagConstraints.BOTH;
+        constraints.insets = new Insets(0, 0, 0, 12);
+        content.add(createSection("Today's schedule", scroll(schedule)), constraints);
+
+        constraints.gridx = 1;
+        constraints.weightx = 0.4;
+        constraints.insets = new Insets(0, 0, 0, 0);
+        content.add(rightColumn, constraints);
+        return content;
+    }
+
+    private JPanel createStat(String title, JLabel value) {
+        JLabel label = new JLabel(title);
+        UIKit.styleSecondaryLabel(label);
+        UIKit.styleTitle(value);
+        value.setForeground(UIKit.ACCENT_COLOR);
+
+        JPanel card = new JPanel(new BorderLayout(0, 6));
         UIKit.styleCard(card);
-
-        JLabel titleLabel = new JLabel(title);
-        UIKit.styleSecondaryLabel(titleLabel);
-
-        valueLabel.setFont(UIKit.TITLE_FONT);
-        valueLabel.setForeground(UIKit.ACCENT_COLOR);
-
-        card.add(titleLabel, BorderLayout.NORTH);
-        card.add(valueLabel, BorderLayout.CENTER);
-
+        card.add(label, BorderLayout.NORTH);
+        card.add(value, BorderLayout.CENTER);
         return card;
     }
 
+    private JPanel createSection(String title, JComponent content) {
+        JLabel heading = new JLabel(title);
+        UIKit.styleHeading(heading);
+        JPanel card = new JPanel(new BorderLayout(0, 10));
+        UIKit.styleCard(card);
+        card.add(heading, BorderLayout.NORTH);
+        card.add(content, BorderLayout.CENTER);
+        return card;
+    }
+
+    private JScrollPane scroll(JComponent content) {
+        JScrollPane scroll = new JScrollPane(content);
+        if (content instanceof JTable table) scroll.setColumnHeaderView(table.getTableHeader());
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.getViewport().setBackground(UIKit.SURFACE_COLOR);
+        scroll.setPreferredSize(new Dimension(0, 0));
+        return scroll;
+    }
+
     private void refreshDashboard() {
-
         try {
-            // Update the cards
-            appointmentsCount.setText(
-                    String.valueOf(
-                            dashboardService.todayAppointmentCount()));
+            String appointments = String.valueOf(dashboardService.todayAppointmentCount());
+            String completed = String.valueOf(dashboardService.todayCompletedCount());
+            String totalRevenue = dashboardService.todayRevenue().toPlainString();
+            String lowStock = String.valueOf(dashboardService.lowStockCount());
+            var weeklyCounts = new TreeMap<>(dashboardService.weeklyAppointments());
 
-            completedCount.setText(
-                    String.valueOf(
-                            dashboardService.todayCompletedCount()));
-
-            revenueCount.setText(
-                    dashboardService.todayRevenue().toPlainString());
-
-            lowStockCount.setText(
-                    String.valueOf(
-                            dashboardService.lowStockCount()));
-
-            // Update today's schedule
-            scheduleModel.setRowCount(0);
-
-            DateTimeFormatter timeFormat =
-                    DateTimeFormatter.ofPattern("HH:mm");
-
-            for (Appointment appointment :
-                    dashboardService.todaySchedule()) {
-
-                scheduleModel.addRow(new Object[]{
+            var scheduleRows = new ArrayList<Object[]>();
+            for (Appointment appointment : dashboardService.todaySchedule()) {
+                scheduleRows.add(new Object[]{
                         appointment.getPatientId(),
                         appointment.getDoctorId(),
-                        appointment.getStartTime().format(timeFormat),
+                        appointment.getStartTime().format(TIME_FORMAT),
                         appointment.getStatus().name()
                 });
             }
 
-            // Update low stock medications
+            var stockRows = new ArrayList<String>();
+            for (Medication medication : dashboardService.lowStockMedications()) {
+                stockRows.add(medication.getName() + "  •  Stock: " + medication.getStock());
+            }
+
+            appointmentsCount.setText(appointments);
+            completedCount.setText(completed);
+            revenue.setText(totalRevenue);
+            lowStockCount.setText(lowStock);
+            scheduleModel.setRowCount(0);
+            scheduleRows.forEach(scheduleModel::addRow);
             stockModel.clear();
-
-            for (Medication medication :
-                    dashboardService.lowStockMedications()) {
-
-                stockModel.addElement(
-                        medication.getName()
-                                + " | Stock: "
-                                + medication.getStock());
-            }
-
-            if (stockModel.isEmpty()) {
-                stockModel.addElement(
-                        "No low stock medications.");
-            }
-
-            // Update the chart
-            weeklyChart.setCounts(
-                    dashboardService.weeklyAppointments());
-
-        } catch (RuntimeException e) {
-            UIKit.showError(
-                    this,
-                    "Could not refresh the dashboard. "
-                            + e.getMessage());
+            if (stockRows.isEmpty()) stockModel.addElement("No low stock medications.");
+            else stockModel.addAll(stockRows);
+            weeklyChart.setCounts(weeklyCounts);
+        } catch (RuntimeException failure) {
+            UIKit.showError(this, "Could not refresh the dashboard. " + failure.getMessage());
         }
     }
 
-    private static class WeeklyChart extends JPanel {
+    private static final class WeeklyChart extends JPanel {
+        private static final DateTimeFormatter DAY_FORMAT = DateTimeFormatter.ofPattern("dd/MM");
+        private SortedMap<LocalDate, Integer> counts = new TreeMap<>();
 
-        private Map<LocalDate, Integer> counts = Map.of();
-
-        public WeeklyChart() {
+        WeeklyChart() {
             setBackground(UIKit.SURFACE_COLOR);
-            setPreferredSize(new Dimension(400, 160));
+            setPreferredSize(new Dimension(230, 125));
+            getAccessibleContext().setAccessibleName("Daily appointment counts");
         }
 
-        public void setCounts(Map<LocalDate, Integer> counts) {
+        void setCounts(SortedMap<LocalDate, Integer> counts) {
             this.counts = counts;
             repaint();
         }
@@ -279,71 +198,46 @@ public class DashboardPanel extends JPanel {
         @Override
         protected void paintComponent(Graphics graphics) {
             super.paintComponent(graphics);
-
-            if (counts.isEmpty()) {
-                return;
-            }
-
-            Graphics2D g = (Graphics2D) graphics.create();
-
+            Graphics2D chart = (Graphics2D) graphics.create();
             try {
-                g.setRenderingHint(
-                        RenderingHints.KEY_ANTIALIASING,
-                        RenderingHints.VALUE_ANTIALIAS_ON);
-
-                int max = 1;
-
-                for (int count : counts.values()) {
-                    max = Math.max(max, count);
+                chart.setFont(UIKit.SMALL_FONT);
+                if (counts.isEmpty()) {
+                    chart.setColor(UIKit.SECONDARY_TEXT);
+                    chart.drawString("No appointment data.", 8, 20);
+                    return;
                 }
 
-                int bottom = getHeight() - 25;
-                int chartHeight = Math.max(1, bottom - 25);
-                int slotWidth = getWidth() / counts.size();
-                int barWidth = Math.max(1, slotWidth / 2);
+                int bottom = getHeight() - 22;
+                int slotWidth = (getWidth() - 16) / counts.size();
+                if (slotWidth < 1 || bottom < 24) return;
+                int peak = counts.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+                int barWidth = Math.min(30, Math.max(1, slotWidth / 2));
+                chart.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                chart.setColor(UIKit.BORDER_COLOR);
+                chart.drawLine(8, bottom, getWidth() - 8, bottom);
 
-                int index = 0;
-
-                DateTimeFormatter format =
-                        DateTimeFormatter.ofPattern("MM-dd");
-
-                for (Map.Entry<LocalDate, Integer> entry :
-                        counts.entrySet()) {
-
+                int center = 8 + slotWidth / 2;
+                for (Map.Entry<LocalDate, Integer> entry : counts.entrySet()) {
                     int count = entry.getValue();
-
-                    int height = (int) (
-                            (double) count / max * chartHeight);
-
-                    int x = index * slotWidth
-                            + (slotWidth - barWidth) / 2;
-
-                    int y = bottom - height;
-
-                    g.setColor(UIKit.PRIMARY_COLOR);
-
-                    g.fillRoundRect(
-                            x, y, barWidth, height, 8, 8);
-
-                    g.setColor(UIKit.TEXT_COLOR);
-                    g.setFont(UIKit.SMALL_FONT);
-
-                    g.drawString(
-                            String.valueOf(count),
-                            x,
-                            y - 5);
-
-                    g.drawString(
-                            entry.getKey().format(format),
-                            index * slotWidth + 3,
-                            bottom + 17);
-
-                    index++;
+                    int height = peak == 0 ? 0 : (int) Math.round((double) count / peak * (bottom - 22));
+                    if (height > 0) {
+                        chart.setColor(UIKit.PRIMARY_COLOR);
+                        chart.fillRoundRect(center - barWidth / 2, bottom - height, barWidth, height, 6, 6);
+                    }
+                    chart.setColor(UIKit.TEXT_COLOR);
+                    drawCentered(chart, Integer.toString(count), center, bottom - height - 5, slotWidth);
+                    chart.setColor(UIKit.SECONDARY_TEXT);
+                    drawCentered(chart, entry.getKey().format(DAY_FORMAT), center, bottom + 16, slotWidth);
+                    center += slotWidth;
                 }
-
             } finally {
-                g.dispose();
+                chart.dispose();
             }
+        }
+
+        private void drawCentered(Graphics2D chart, String text, int center, int y, int slotWidth) {
+            int textWidth = chart.getFontMetrics().stringWidth(text);
+            if (textWidth <= slotWidth) chart.drawString(text, center - textWidth / 2, y);
         }
     }
 }
