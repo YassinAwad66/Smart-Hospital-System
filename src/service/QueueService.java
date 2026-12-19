@@ -3,7 +3,6 @@ package service;
 import validation.Validator;
 import model.QueueEntry;
 import data.Repository;
-import data.DataListener;
 import model.Appointment;
 import model.AppointmentStatus;
 

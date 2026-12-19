@@ -8,7 +8,7 @@ import java.util.List;
 
 import model.QueueEntry;
 import service.QueueService;
-import data.DataListener;
+import service.DataListener;
 
 public class QueuePanel extends JPanel {
 
@@ -174,7 +174,7 @@ public class QueuePanel extends JPanel {
                     e.getAppointmentId(),
                     e.getPriority(),
                     e.getStatus(),
-                    e.WaitingTimeInMinutes()
+                    e.getWaitingTimeInMinutes()
             });
         }
 
@@ -205,7 +205,7 @@ public class QueuePanel extends JPanel {
 
             if (entry.getStatus() == QueueEntry.Status.WAITING) {
 
-                totalWaitingTime += entry.WaitingTimeInMinutes();
+                totalWaitingTime += entry.getWaitingTimeInMinutes();
                 waitingCount++;
             }
         }

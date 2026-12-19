@@ -22,7 +22,7 @@ public final class PharmacyService {
     private final BillingService billing;
 
     public PharmacyService(Repository<Medication> medications, Repository<Prescription> prescriptions,
-                           BillingService billing) {
+            BillingService billing) {
         this.medications = Objects.requireNonNull(medications);
         this.prescriptions = Objects.requireNonNull(prescriptions);
         this.billing = Objects.requireNonNull(billing);
@@ -96,7 +96,10 @@ public final class PharmacyService {
         return prescription.copy();
     }
 
-    /** Keys are zero-based prescription line indexes, values are quantities to dispense. */
+    /**
+     * Keys are zero-based prescription line indexes, values are quantities to
+     * dispense.
+     */
     public Prescription dispense(String prescriptionId, Map<Integer, Integer> quantities) {
         if (quantities == null || quantities.isEmpty()) {
             throw new HospitalException("Enter a quantity for at least one prescription line.");
@@ -132,7 +135,7 @@ public final class PharmacyService {
     }
 
     private void saveDispensing(String invoiceId, Prescription original, Prescription updated,
-                                Map<String, StockChange> stockChanges, List<InvoiceItem> charges) {
+            Map<String, StockChange> stockChanges, List<InvoiceItem> charges) {
         Deque<Runnable> undo = new ArrayDeque<>();
         try {
             for (StockChange change : stockChanges.values()) {
@@ -153,7 +156,9 @@ public final class PharmacyService {
                 }
             }
             if (rollbackFailed) {
-                throw new HospitalException("Dispensing failed and some records could not be restored. Check the records before retrying.", failure);
+                throw new HospitalException(
+                        "Dispensing failed and some records could not be restored. Check the records before retrying.",
+                        failure);
             }
             throw new HospitalException("Dispensing could not be saved. Previous records were restored.", failure);
         }
@@ -194,5 +199,32 @@ public final class PharmacyService {
                 medication.getStock(), medication.getReorderLevel(), medication.getPrice());
     }
 
-    private record StockChange(Medication original, Medication updated) {}
+    private record StockChange(Medication original, Medication updated) {
+    }
+
+    // added
+    void rollbackSubmittedPrescription(String prescriptionId) {
+
+        // Find the prescription that was submitted.
+        Prescription prescription = prescriptions.findById(prescriptionId);
+
+        // Nothing to undo if it doesn't exist.
+        if (prescription == null) {
+            return;
+        }
+
+        // Check whether any medication has already been dispensed.
+        boolean hasDispensedItems = prescription.getItems().stream()
+                .anyMatch(item -> item.getDispensed() > 0);
+
+        // Only remove a prescription that is still pending.
+        if (prescription.getStatus() != Prescription.Status.PENDING
+                || hasDispensedItems) {
+            throw new HospitalException(
+                    "Cannot remove a prescription that is no longer pending.");
+        }
+
+        // Remove the prescription after a failed visit completion.
+        prescriptions.delete(prescriptionId);
+    }
 }

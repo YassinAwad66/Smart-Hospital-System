@@ -239,6 +239,7 @@ public class ConsultationService {
             // Keep the rollback error so it isn't lost.
             failure.addSuppressed(rollbackError);
             return true;
-        }
+        }    
     }
+    
 }
