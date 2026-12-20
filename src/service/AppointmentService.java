@@ -392,4 +392,7 @@ public class AppointmentService {
         appointmentRepository.save(appointment);
         notifyListeners();
     }
+    public List<Doctor> getDoctors() {
+    return doctorRepository.findAll();
+}
 }
