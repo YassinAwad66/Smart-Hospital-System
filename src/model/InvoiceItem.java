@@ -4,7 +4,6 @@ import exceptions.HospitalException;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.Objects;
 
 /** An immutable line item belonging to an invoice. */
 public final class InvoiceItem implements Serializable {

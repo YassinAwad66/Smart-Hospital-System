@@ -3,7 +3,6 @@ package model;
 import exceptions.HospitalException;
 import java.io.Serializable;
 import java.math.BigDecimal;
-import java.util.Objects;
 
 /** Represents a medication stored in the hospital pharmacy inventory. */
 public class Medication implements Identifiable, Serializable {
