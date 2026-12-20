@@ -1,6 +1,5 @@
 package model;
 
-import exceptions.HospitalException;
 import java.io.Serializable;
 
 /** One medication line in a prescription. */
@@ -18,7 +17,7 @@ public final class PrescriptionItem implements Serializable {
     public PrescriptionItem(String medicationId, int quantity, String dosage,
                             String frequency, String duration, String instructions) {
         this.medicationId = requireText(medicationId, "Medication ID");
-        if (quantity <= 0) throw new HospitalException("Prescription quantity must be greater than zero.");
+        if (quantity <= 0) throw new IllegalArgumentException("Prescription quantity must be greater than zero.");
         this.quantity = quantity;
         this.dosage = requireText(dosage, "Dosage");
         this.frequency = requireText(frequency, "Frequency");
@@ -49,15 +48,15 @@ public final class PrescriptionItem implements Serializable {
 
     PrescriptionItem withAdditionalDispensed(int quantityToDispense) {
         if (quantityToDispense <= 0)
-            throw new HospitalException("Dispensed quantity must be greater than zero.");
+            throw new IllegalArgumentException("Dispensed quantity must be greater than zero.");
         if (quantityToDispense > remaining())
-            throw new HospitalException("Dispensed quantity exceeds the remaining prescription quantity.");
+            throw new IllegalArgumentException("Dispensed quantity exceeds the remaining prescription quantity.");
         return new PrescriptionItem(this, dispensed + quantityToDispense);
     }
 
     private static String requireText(String value, String field) {
         if (value == null || value.trim().isEmpty())
-            throw new HospitalException(field + " is required.");
+            throw new IllegalArgumentException(field + " is required.");
         return value.trim();
     }
 }

@@ -1,6 +1,5 @@
 package model;
 
-import exceptions.HospitalException;
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -33,9 +32,9 @@ public class Prescription implements Identifiable, Serializable {
         this.doctorId = requireText(doctorId, "Doctor ID");
         this.visitId = visitId == null ? null : requireText(visitId, "Visit ID");
         if (items == null || items.isEmpty())
-            throw new HospitalException("A prescription must contain at least one item.");
+            throw new IllegalArgumentException("A prescription must contain at least one item.");
         if (items.stream().anyMatch(item -> item == null))
-            throw new HospitalException("Prescription items cannot contain null values.");
+            throw new IllegalArgumentException("Prescription items cannot contain null values.");
         this.items = new ArrayList<>(items);
         this.date = date == null ? LocalDate.now() : date;
         this.status = Status.PENDING;
@@ -60,7 +59,7 @@ public class Prescription implements Identifiable, Serializable {
     public Prescription withVisitId(String visitId) {
         String id = requireText(visitId, "Visit ID");
         if (this.visitId != null && !this.visitId.equals(id))
-            throw new HospitalException("This prescription is already linked to another visit.");
+            throw new IllegalArgumentException("This prescription is already linked to another visit.");
         return new Prescription(this, id);
     }
 
@@ -83,9 +82,9 @@ public class Prescription implements Identifiable, Serializable {
     /** Records dispensing for one prescription line, using its zero-based index. */
     public void recordDispensed(int itemIndex, int quantity) {
         if (status == Status.REJECTED || status == Status.DISPENSED)
-            throw new HospitalException("This prescription is already closed.");
+            throw new IllegalArgumentException("This prescription is already closed.");
         if (itemIndex < 0 || itemIndex >= items.size())
-            throw new HospitalException("Prescription item does not exist.");
+            throw new IllegalArgumentException("Prescription item does not exist.");
 
         PrescriptionItem updated = items.get(itemIndex).withAdditionalDispensed(quantity);
         items.set(itemIndex, updated);
@@ -95,37 +94,37 @@ public class Prescription implements Identifiable, Serializable {
 
     /** Updates status while enforcing the allowed prescription workflow. */
     public void updateStatus(Status newStatus) {
-        if (newStatus == null) throw new HospitalException("Prescription status is required.");
+        if (newStatus == null) throw new IllegalArgumentException("Prescription status is required.");
         if (status == Status.REJECTED || status == Status.DISPENSED)
-            throw new HospitalException("This prescription is already closed.");
+            throw new IllegalArgumentException("This prescription is already closed.");
 
         boolean anyDispensed = items.stream().anyMatch(item -> item.getDispensed() > 0);
         boolean allDispensed = items.stream().allMatch(item -> item.remaining() == 0);
 
         switch (newStatus) {
             case REJECTED:
-                if (anyDispensed) throw new HospitalException("A prescription cannot be rejected after dispensing has started.");
+                if (anyDispensed) throw new IllegalArgumentException("A prescription cannot be rejected after dispensing has started.");
                 break;
             case PARTIALLY_DISPENSED:
                 if (!anyDispensed || allDispensed)
-                    throw new HospitalException("Prescription must be partly, but not fully, dispensed.");
+                    throw new IllegalArgumentException("Prescription must be partly, but not fully, dispensed.");
                 break;
             case DISPENSED:
                 if (!allDispensed)
-                    throw new HospitalException("All prescription items must be dispensed first.");
+                    throw new IllegalArgumentException("All prescription items must be dispensed first.");
                 break;
             case PENDING:
-                if (anyDispensed) throw new HospitalException("A partially dispensed prescription cannot return to pending.");
+                if (anyDispensed) throw new IllegalArgumentException("A partially dispensed prescription cannot return to pending.");
                 break;
             default:
-                throw new HospitalException("Unsupported prescription status.");
+                throw new IllegalArgumentException("Unsupported prescription status.");
         }
         status = newStatus;
     }
 
     private static String requireText(String value, String field) {
         if (value == null || value.trim().isEmpty())
-            throw new HospitalException(field + " is required.");
+            throw new IllegalArgumentException(field + " is required.");
         return value.trim();
     }
 }

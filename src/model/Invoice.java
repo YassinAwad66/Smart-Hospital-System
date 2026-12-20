@@ -1,6 +1,7 @@
 package model;
 
-import exceptions.HospitalException;
+import validation.Validator;
+
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -61,24 +62,29 @@ public final class Invoice implements Identifiable, Serializable {
     public void cancel(String reason) {
         requireActive();
         if (!canCancel())
-            throw new HospitalException("An invoice with recorded payments cannot be cancelled.");
+            throw new IllegalArgumentException("An invoice with recorded payments cannot be cancelled.");
         if (reason == null || reason.isBlank())
-            throw new HospitalException("Enter a reason for cancelling the invoice.");
+            throw new IllegalArgumentException("Enter a reason for cancelling the invoice.");
         cancellationReason = reason.strip();
         cancelledOn = LocalDate.now();
     }
 
+    public String discountError(DiscountPolicy policy) {
+        return Validator.firstError(activeError(), balanceError(subtotal(), policy));
+    }
+
     public void setDiscountPolicy(DiscountPolicy policy) {
-        requireActive();
-        if (policy == null) throw new HospitalException("Discount policy is required.");
-        checkNewTotal(subtotal(), policy);
+        requireValid(discountError(policy));
         this.discountPolicy = policy;
     }
 
+    public String itemError(InvoiceItem item) {
+        if (item == null) return "Invoice item is required.";
+        return Validator.firstError(activeError(), balanceError(subtotal().add(item.amount()), discountPolicy));
+    }
+
     public void addItem(InvoiceItem item) {
-        requireActive();
-        if (item == null) throw new HospitalException("Invoice item cannot be null.");
-        checkNewTotal(subtotal().add(item.amount()), discountPolicy);
+        requireValid(itemError(item));
         items.add(item);
     }
 
@@ -95,14 +101,17 @@ public final class Invoice implements Identifiable, Serializable {
     private static BigDecimal discountFor(BigDecimal subtotal, DiscountPolicy policy) {
         BigDecimal result = policy.apply(subtotal);
         if (result == null || result.compareTo(BigDecimal.ZERO) < 0)
-            throw new HospitalException("Discount policy returned an invalid discount.");
+            throw new IllegalArgumentException("Discount policy returned an invalid discount.");
         return money(result.min(subtotal));
     }
 
-    private void checkNewTotal(BigDecimal subtotal, DiscountPolicy policy) {
-        BigDecimal newTotal = subtotal.subtract(discountFor(subtotal, policy));
-        if (newTotal.compareTo(paid()) < 0)
-            throw new HospitalException("Invoice total cannot be lower than the amount already paid.");
+    private String balanceError(BigDecimal subtotal, DiscountPolicy policy) {
+        if (policy == null) return "Discount policy is required.";
+        BigDecimal discount = policy.apply(subtotal);
+        String error = InvoiceItem.priceError(discount, "Discount");
+        if (error != null) return error;
+        BigDecimal newTotal = subtotal.subtract(money(discount.min(subtotal)));
+        return newTotal.compareTo(paid()) < 0 ? "Invoice total cannot be lower than the amount already paid." : null;
     }
 
     public BigDecimal total() {
@@ -126,22 +135,32 @@ public final class Invoice implements Identifiable, Serializable {
         return paid().signum() == 0 ? State.UNPAID : State.PARTIALLY_PAID;
     }
 
-    public void addPayment(Payment payment) {
-        requireActive();
-        if (payment == null) throw new HospitalException("Payment cannot be null.");
-        if (payment.getAmount().signum() <= 0)
-            throw new HospitalException("Payment amount must be greater than zero.");
-        for (Payment existing : payments) {
-            if (existing.getReference().equals(payment.getReference()))
-                throw new HospitalException("Duplicate payment reference: " + payment.getReference());
+    public String paymentError(Payment payment) {
+        if (payment == null) return "Payment is required.";
+        String error = Validator.firstError(activeError(), Validator.positive(payment.getAmount(), "Payment amount"));
+        if (error != null) return error;
+        if (payments.stream().anyMatch(existing -> existing.getReference().equals(payment.getReference()))) {
+            return "Duplicate payment reference: " + payment.getReference();
         }
-        if (payment.getAmount().compareTo(remaining()) > 0)
-            throw new HospitalException("Payment cannot exceed the remaining invoice balance.");
+        return payment.getAmount().compareTo(remaining()) > 0
+                ? "Payment cannot exceed the remaining invoice balance." : null;
+    }
+
+    public void addPayment(Payment payment) {
+        requireValid(paymentError(payment));
         payments.add(payment);
     }
 
+    private String activeError() {
+        return isCancelled() ? "This invoice has been cancelled." : null;
+    }
+
     private void requireActive() {
-        if (isCancelled()) throw new HospitalException("This invoice has been cancelled.");
+        requireValid(activeError());
+    }
+
+    private static void requireValid(String error) {
+        if (error != null) throw new IllegalArgumentException(error);
     }
 
     private static BigDecimal money(BigDecimal value) {
@@ -156,23 +175,23 @@ public final class Invoice implements Identifiable, Serializable {
 
         public Builder(String patientId) { this(UUID.randomUUID().toString(), patientId); }
         public Builder(String id, String patientId) {
-            if (id == null || id.trim().isEmpty()) throw new HospitalException("Invoice ID is required.");
-            if (patientId == null || patientId.trim().isEmpty()) throw new HospitalException("Patient ID is required.");
+            if (id == null || id.trim().isEmpty()) throw new IllegalArgumentException("Invoice ID is required.");
+            if (patientId == null || patientId.trim().isEmpty()) throw new IllegalArgumentException("Patient ID is required.");
             this.id = id.trim();
             this.patientId = patientId.trim();
         }
         public Builder addItem(InvoiceItem item) {
-            if (item == null) throw new HospitalException("Invoice item cannot be null.");
+            if (item == null) throw new IllegalArgumentException("Invoice item cannot be null.");
             items.add(item);
             return this;
         }
         public Builder discount(DiscountPolicy policy) {
-            if (policy == null) throw new HospitalException("Discount policy is required.");
+            if (policy == null) throw new IllegalArgumentException("Discount policy is required.");
             this.discountPolicy = policy;
             return this;
         }
         public Invoice build() {
-            if (items.isEmpty()) throw new HospitalException("An invoice must contain at least one item.");
+            if (items.isEmpty()) throw new IllegalArgumentException("An invoice must contain at least one item.");
             Invoice invoice = new Invoice(this);
             invoice.total(); // Validate the selected discount before returning the invoice.
             return invoice;

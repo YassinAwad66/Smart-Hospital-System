@@ -548,25 +548,16 @@ final class PharmacyBillingUi {
     static void runAction(Component owner, Runnable operation) {
         try {
             operation.run();
-        } catch (HospitalException | IllegalArgumentException | java.time.DateTimeException failure) {
-            String message = failure.getMessage() == null ? "The operation could not be completed." : failure.getMessage();
-            UIKit.showError(owner, message.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"));
+        } catch (HospitalException failure) {
+            String message = failure.getMessage();
+            UIKit.showError(owner, message == null ? "The operation could not be completed." : message);
         }
     }
 
-    static int integer(JTextField field, String name) {
-        try {
-            return Integer.parseInt(field.getText().strip());
-        } catch (NumberFormatException error) {
-            throw new IllegalArgumentException(name + " must be a whole number.");
-        }
-    }
-
-    static BigDecimal decimal(JTextField field, String name) {
-        try {
-            return new BigDecimal(field.getText().strip());
-        } catch (NumberFormatException error) {
-            throw new IllegalArgumentException(name + " must be a valid amount.");
-        }
+    /** Shows the team's warning dialog when a validator or service returns a message. */
+    static boolean showValidation(Component owner, String error) {
+        if (error == null) return false;
+        UIKit.showWarning(owner, error);
+        return true;
     }
 }

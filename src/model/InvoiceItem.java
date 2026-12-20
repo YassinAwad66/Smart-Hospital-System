@@ -1,6 +1,5 @@
 package model;
 
-import exceptions.HospitalException;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -14,15 +13,18 @@ public final class InvoiceItem implements Serializable {
 
     public InvoiceItem(String description, int quantity, BigDecimal unitPrice) {
         if (description == null || description.trim().isEmpty()) {
-            throw new HospitalException("Invoice item description is required.");
+            throw new IllegalArgumentException("Invoice item description is required.");
         }
-        if (quantity <= 0) throw new HospitalException("Item quantity must be greater than zero.");
-        if (unitPrice == null || unitPrice.compareTo(BigDecimal.ZERO) < 0) {
-            throw new HospitalException("Unit price cannot be null or negative.");
-        }
+        if (quantity <= 0) throw new IllegalArgumentException("Item quantity must be greater than zero.");
+        String priceError = priceError(unitPrice, "Unit price");
+        if (priceError != null) throw new IllegalArgumentException(priceError);
         this.description = description.trim();
         this.quantity = quantity;
         this.unitPrice = unitPrice.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    public static String priceError(BigDecimal price, String field) {
+        return price == null || price.signum() < 0 ? field + " cannot be null or negative." : null;
     }
 
     public String getDescription() { return description; }

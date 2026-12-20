@@ -7,7 +7,9 @@ import model.InvoiceItem;
 import model.Medication;
 import model.Prescription;
 import model.PrescriptionItem;
+import validation.Validator;
 
+import java.math.BigDecimal;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -28,27 +30,45 @@ public final class PharmacyService {
         this.billing = Objects.requireNonNull(billing);
     }
 
+    /** Original entry point for consultation callers with prevalidated prescriptions. */
     public void submit(Prescription prescription) {
-        if (prescription == null || prescription.getVisitId() == null) {
-            throw new HospitalException("A prescription with a visit ID is required.");
-        }
-        if (prescription.getStatus() != Prescription.Status.PENDING) {
-            throw new HospitalException("Only pending prescriptions can be submitted.");
-        }
-        if (prescriptions.findById(prescription.getId()) != null) {
-            throw new HospitalException("A prescription with this ID already exists.");
-        }
-        for (PrescriptionItem item : prescription.getItems()) {
-            requireMedication(item.getMedicationId());
-        }
-        prescriptions.save(prescription.copy());
+        String error = trySubmit(prescription);
+        if (error != null) throw new IllegalArgumentException(error);
     }
 
-    public Prescription linkToVisit(String prescriptionId, String visitId) {
-        Prescription linked = requirePrescription(prescriptionId).withVisitId(visitId);
-        requireVisitInvoice(linked);
+    public String trySubmit(Prescription prescription) {
+        if (prescription == null) return "A prescription is required.";
+        String error = Validator.required(prescription.getVisitId(), "Visit ID");
+        if (error != null) return error;
+        if (prescription.getStatus() != Prescription.Status.PENDING) {
+            return "Only pending prescriptions can be submitted.";
+        }
+        if (prescriptions.findById(prescription.getId()) != null) {
+            return "A prescription with this ID already exists.";
+        }
+        for (PrescriptionItem item : prescription.getItems()) {
+            if (medications.findById(item.getMedicationId()) == null) {
+                return "Medication not found: " + item.getMedicationId();
+            }
+        }
+        prescriptions.save(prescription.copy());
+        return null;
+    }
+
+    public String linkToVisit(String prescriptionId, String visitId) {
+        String error = Validator.required(visitId, "Visit ID");
+        if (error != null) return error;
+        Prescription prescription = findPrescription(prescriptionId);
+        error = prescriptionError(prescriptionId, prescription);
+        if (error != null) return error;
+        if (prescription.getVisitId() != null && !prescription.getVisitId().equals(visitId.strip())) {
+            return "This prescription is already linked to another visit.";
+        }
+        Prescription linked = prescription.withVisitId(visitId);
+        error = visitInvoiceError(linked, billing.findById(linked.getVisitId()));
+        if (error != null) return error;
         prescriptions.save(linked);
-        return linked.copy();
+        return null;
     }
 
     public List<Prescription> pending() {
@@ -68,79 +88,122 @@ public final class PharmacyService {
                 .map(PharmacyService::copyMedication).toList();
     }
 
-    public void addMedication(Medication medication) {
-        if (medication == null) {
-            throw new HospitalException("Medication is required.");
-        }
+    public String addMedication(String id, String name, String category,
+                                                       int stock, int reorderLevel, BigDecimal price) {
+        String error = Validator.firstError(Validator.required(id, "Medication ID"),
+                Validator.required(name, "Medication name"), Validator.required(category, "Category"),
+                Validator.notNegative(stock, "Opening stock"), Validator.notNegative(reorderLevel, "Reorder level"),
+                InvoiceItem.priceError(price, "Unit price"));
+        if (error != null) return error;
+        return addMedication(new Medication(id, name, category, stock, reorderLevel, price));
+    }
+
+    public String addMedication(Medication medication) {
+        if (medication == null) return "Medication is required.";
         if (medications.findById(medication.getId()) != null) {
-            throw new HospitalException("A medication with this ID already exists.");
+            return "A medication with this ID already exists.";
         }
         medications.save(copyMedication(medication));
+        return null;
     }
 
-    public Medication addStock(String medicationId, int quantity) {
-        Medication medication = copyMedication(requireMedication(medicationId));
-        try {
-            medication.addStock(quantity);
-        } catch (ArithmeticException e) {
-            throw new HospitalException("Stock exceeds the supported quantity.", e);
+    public String addStock(String medicationId, int quantity) {
+        String error = Validator.firstError(Validator.required(medicationId, "Medication ID"),
+                Validator.positive(quantity, "Added stock quantity"));
+        if (error != null) return error;
+        Medication original = medications.findById(medicationId.strip());
+        if (original == null) return "Medication not found: " + medicationId;
+        if (quantity > Integer.MAX_VALUE - original.getStock()) {
+            return "Stock exceeds the supported quantity.";
         }
-        medications.save(medication);
-        return copyMedication(medication);
+
+        Medication updated = copyMedication(original);
+        updated.addStock(quantity);
+        medications.save(updated);
+        return null;
     }
 
-    /** Sets the recorded stock to the quantity counted in inventory. */
-    public Medication adjustStock(String medicationId, int actualQuantity) {
-        Medication medication = copyMedication(requireMedication(medicationId));
-        medication.setStock(actualQuantity);
-        medications.save(medication);
-        return copyMedication(medication);
-    }
-
-    public Prescription reject(String prescriptionId, String reason) {
-        Prescription prescription = requirePrescription(prescriptionId).copy();
+    public String reject(String prescriptionId, String reason) {
+        String error = Validator.required(reason, "Rejection reason");
+        if (error != null) return error;
+        Prescription original = findPrescription(prescriptionId);
+        error = prescriptionError(prescriptionId, original);
+        if (error != null) return error;
+        Prescription prescription = original.copy();
+        if (prescription.getStatus() != Prescription.Status.PENDING) {
+            return "Only a pending prescription can be rejected.";
+        }
         prescription.reject(reason);
         prescriptions.save(prescription);
-        return prescription.copy();
+        return null;
     }
 
     /** Keys are zero-based prescription line indexes, values are quantities to dispense. */
-    public Prescription dispense(String prescriptionId, Map<Integer, Integer> quantities) {
+    public String dispense(String prescriptionId, Map<Integer, Integer> quantities) {
         if (quantities == null || quantities.isEmpty()) {
-            throw new HospitalException("Enter a quantity for at least one prescription line.");
+            return "Enter a quantity for at least one prescription line.";
         }
 
-        Prescription original = requirePrescription(prescriptionId);
+        // Use the same lock as payment and discount updates until the dispensing save or rollback ends.
+        synchronized (billing) {
+            return dispenseAndCharge(prescriptionId, quantities);
+        }
+    }
+
+    private String dispenseAndCharge(String prescriptionId, Map<Integer, Integer> quantities) {
+        Prescription original = findPrescription(prescriptionId);
+        String error = prescriptionError(prescriptionId, original);
+        if (error != null) return error;
+        if (original.getStatus() != Prescription.Status.PENDING
+                && original.getStatus() != Prescription.Status.PARTIALLY_DISPENSED) {
+            return "This prescription is already closed.";
+        }
+        Invoice invoice = billing.findById(original.getVisitId());
+        error = visitInvoiceError(original, invoice);
+        if (error != null) return error;
+
         Prescription updated = original.copy();
-        String invoiceId = requireVisitInvoice(updated).getId();
         List<PrescriptionItem> lines = original.getItems();
         Map<String, StockChange> stockChanges = new LinkedHashMap<>();
         List<InvoiceItem> charges = new ArrayList<>();
-
         for (Map.Entry<Integer, Integer> entry : quantities.entrySet()) {
             Integer index = entry.getKey();
             Integer quantity = entry.getValue();
-            if (index == null || quantity == null) {
-                throw new HospitalException("Select a prescription line and enter a quantity.");
+            if (index == null || index < 0 || index >= lines.size() || quantity == null) {
+                return "Select a valid prescription line and enter a quantity.";
             }
-            updated.recordDispensed(index, quantity);
+            error = Validator.positive(quantity, "Dispensing quantity");
+            if (error != null) return error;
+            PrescriptionItem line = lines.get(index);
+            if (quantity > line.remaining()) {
+                return "Quantity exceeds the prescription remainder.";
+            }
 
-            String medicationId = lines.get(index).getMedicationId();
-            StockChange change = stockChanges.computeIfAbsent(medicationId, id -> {
-                Medication medication = requireMedication(id);
-                return new StockChange(medication, copyMedication(medication));
-            });
+            String medicationId = line.getMedicationId();
+            StockChange change = stockChanges.get(medicationId);
+            if (change == null) {
+                Medication medication = medications.findById(medicationId);
+                if (medication == null) return "Medication not found: " + medicationId;
+                change = new StockChange(medication, copyMedication(medication));
+                stockChanges.put(medicationId, change);
+            }
             Medication medication = change.updated();
+            if (quantity > medication.getStock()) {
+                return "Insufficient stock for " + medication.getName() + ".";
+            }
             medication.removeStock(quantity);
+            updated.recordDispensed(index, quantity);
             charges.add(new InvoiceItem(medication.getName(), quantity, medication.getPrice()));
         }
 
-        saveDispensing(invoiceId, original, updated, stockChanges, charges);
-        return updated.copy();
+        error = billing.prepareItems(invoice, charges);
+        if (error != null) return error;
+        saveDispensing(original, updated, stockChanges, invoice);
+        return null;
     }
 
-    private void saveDispensing(String invoiceId, Prescription original, Prescription updated,
-                                Map<String, StockChange> stockChanges, List<InvoiceItem> charges) {
+    private void saveDispensing(Prescription original, Prescription updated,
+                                Map<String, StockChange> stockChanges, Invoice invoice) {
         Deque<Runnable> undo = new ArrayDeque<>();
         try {
             for (StockChange change : stockChanges.values()) {
@@ -149,7 +212,7 @@ public final class PharmacyService {
             }
             prescriptions.save(updated);
             undo.push(() -> prescriptions.save(original));
-            billing.addDispensingCharges(invoiceId, charges);
+            billing.saveDispensingCharges(invoice);
         } catch (RuntimeException failure) {
             boolean rollbackFailed = false;
             while (!undo.isEmpty()) {
@@ -167,34 +230,35 @@ public final class PharmacyService {
         }
     }
 
-    private Invoice requireVisitInvoice(Prescription prescription) {
-        if (prescription.getVisitId() == null) {
-            throw new HospitalException("Link this prescription to its visit before dispensing.");
-        }
-        Invoice invoice = billing.findById(prescription.getVisitId());
+    private String visitInvoiceError(Prescription prescription, Invoice invoice) {
+        String error = Validator.required(prescription.getVisitId(), "Visit ID");
+        if (error != null) return "Link this prescription to its visit before dispensing.";
         if (invoice == null || !invoice.getPatientId().equals(prescription.getPatientId())) {
-            throw new HospitalException("The visit invoice could not be found for this patient.");
+            return "The visit invoice could not be found for this patient.";
         }
-        if (invoice.isCancelled()) {
-            throw new HospitalException("The invoice for this visit has been cancelled.");
-        }
-        return invoice;
+        return invoice.isCancelled() ? "The invoice for this visit has been cancelled." : null;
     }
 
-    private Prescription requirePrescription(String id) {
+    public Prescription findPrescription(String id) {
+        if (Validator.required(id, "Prescription ID") != null) return null;
+        Prescription prescription = prescriptions.findById(id.strip());
+        return prescription == null ? null : prescription.copy();
+    }
+
+    private String prescriptionError(String id, Prescription prescription) {
+        String error = Validator.required(id, "Prescription ID");
+        if (error != null) return error;
+        return prescription == null ? "Prescription not found: " + id : null;
+    }
+
+    void rollbackSubmittedPrescription(String id) {
         Prescription prescription = prescriptions.findById(id);
-        if (prescription == null) {
-            throw new HospitalException("Prescription not found: " + id);
+        if (prescription == null) return;
+        if (prescription.getStatus() != Prescription.Status.PENDING
+                || prescription.getItems().stream().anyMatch(item -> item.getDispensed() > 0)) {
+            throw new HospitalException("Cannot roll back a prescription that is no longer pending.");
         }
-        return prescription;
-    }
-
-    private Medication requireMedication(String id) {
-        Medication medication = medications.findById(id);
-        if (medication == null) {
-            throw new HospitalException("Medication not found: " + id);
-        }
-        return medication;
+        prescriptions.delete(id);
     }
 
     private static Medication copyMedication(Medication medication) {

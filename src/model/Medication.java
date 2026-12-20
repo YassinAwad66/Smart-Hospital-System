@@ -1,6 +1,5 @@
 package model;
 
-import exceptions.HospitalException;
 import java.io.Serializable;
 import java.math.BigDecimal;
 
@@ -20,7 +19,8 @@ public class Medication implements Identifiable, Serializable {
         this.id = requireText(id, "Medication ID");
         setName(name);
         setCategory(category);
-        setStock(stock);
+        if (stock < 0) throw new IllegalArgumentException("Stock cannot be negative.");
+        this.stock = stock;
         setReorderLevel(reorderLevel);
         setPrice(price);
     }
@@ -36,38 +36,33 @@ public class Medication implements Identifiable, Serializable {
     public void setName(String name) { this.name = requireText(name, "Medication name"); }
     public void setCategory(String category) { this.category = requireText(category, "Medication category"); }
 
-    public void setStock(int stock) {
-        if (stock < 0) throw new HospitalException("Stock cannot be negative.");
-        this.stock = stock;
-    }
-
     public void setReorderLevel(int reorderLevel) {
-        if (reorderLevel < 0) throw new HospitalException("Reorder level cannot be negative.");
+        if (reorderLevel < 0) throw new IllegalArgumentException("Reorder level cannot be negative.");
         this.reorderLevel = reorderLevel;
     }
 
     public void setPrice(BigDecimal price) {
         if (price == null || price.signum() < 0)
-            throw new HospitalException("Medication price cannot be negative or null.");
+            throw new IllegalArgumentException("Medication price cannot be negative or null.");
         this.price = price;
     }
 
     public boolean isLowStock() { return stock <= reorderLevel; }
 
     public void addStock(int quantity) {
-        if (quantity <= 0) throw new HospitalException("Added stock quantity must be greater than zero.");
+        if (quantity <= 0) throw new IllegalArgumentException("Added stock quantity must be greater than zero.");
         stock = Math.addExact(stock, quantity);
     }
 
     public void removeStock(int quantity) {
-        if (quantity <= 0) throw new HospitalException("Removed stock quantity must be greater than zero.");
-        if (quantity > stock) throw new HospitalException("Insufficient medication stock.");
+        if (quantity <= 0) throw new IllegalArgumentException("Removed stock quantity must be greater than zero.");
+        if (quantity > stock) throw new IllegalArgumentException("Insufficient medication stock.");
         stock -= quantity;
     }
 
     private static String requireText(String value, String field) {
         if (value == null || value.trim().isEmpty())
-            throw new HospitalException(field + " is required.");
+            throw new IllegalArgumentException(field + " is required.");
         return value.trim();
     }
 }

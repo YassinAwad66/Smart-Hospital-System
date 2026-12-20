@@ -1,6 +1,5 @@
 package model;
 
-import exceptions.HospitalException;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -21,9 +20,8 @@ public interface DiscountPolicy extends Serializable {
         private static final long serialVersionUID = 1L;
         private final BigDecimal percentage;
         public PercentDiscount(BigDecimal percentage) {
-            if (percentage == null || percentage.compareTo(BigDecimal.ZERO) < 0
-                    || percentage.compareTo(new BigDecimal("100")) > 0)
-                throw new HospitalException("Discount percentage must be between 0 and 100.");
+            String error = percentageError(percentage);
+            if (error != null) throw new IllegalArgumentException(error);
             this.percentage = percentage;
         }
         public BigDecimal getPercentage() { return percentage; }
@@ -37,8 +35,8 @@ public interface DiscountPolicy extends Serializable {
         private static final long serialVersionUID = 1L;
         private final BigDecimal amount;
         public FixedDiscount(BigDecimal amount) {
-            if (amount == null || amount.compareTo(BigDecimal.ZERO) < 0)
-                throw new HospitalException("Fixed discount cannot be negative.");
+            String error = fixedError(amount);
+            if (error != null) throw new IllegalArgumentException(error);
             this.amount = amount.setScale(2, RoundingMode.HALF_UP);
         }
         public BigDecimal getAmount() { return amount; }
@@ -48,9 +46,18 @@ public interface DiscountPolicy extends Serializable {
         }
     }
 
+    static String percentageError(BigDecimal percentage) {
+        return percentage == null || percentage.signum() < 0 || percentage.compareTo(BigDecimal.valueOf(100)) > 0
+                ? "Discount percentage must be between 0 and 100." : null;
+    }
+
+    static String fixedError(BigDecimal amount) {
+        return amount == null || amount.signum() < 0 ? "Fixed discount cannot be null or negative." : null;
+    }
+
     static BigDecimal validSubtotal(BigDecimal subtotal) {
         if (subtotal == null || subtotal.compareTo(BigDecimal.ZERO) < 0)
-            throw new HospitalException("Subtotal cannot be null or negative.");
+            throw new IllegalArgumentException("Subtotal cannot be null or negative.");
         return subtotal.setScale(2, RoundingMode.HALF_UP);
     }
 }

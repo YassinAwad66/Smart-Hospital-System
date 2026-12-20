@@ -1,6 +1,7 @@
 package gui;
 
 import data.FileRepository;
+import exceptions.HospitalException;
 import model.Invoice;
 import model.InvoiceItem;
 import model.Medication;
@@ -15,28 +16,33 @@ import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
 import static gui.PharmacyBillingUi.*;
 
 public final class PharmacyBillingPreview {
+    private static final Path DATA_DIRECTORY = Path.of("database", "pharmacy-preview");
+
     private PharmacyBillingPreview() {}
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             try {
-                JFrame frame = new JFrame("Smart Hospital | Pharmacy & Billing");
+                JPanel workspace = createWorkspace();
+                JFrame frame = new JFrame("Smart Hospital | Pharmacy & Billing Preview");
                 frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-                frame.setContentPane(createWorkspace());
+                frame.setContentPane(workspace);
                 frame.setMinimumSize(new Dimension(1050, 650));
                 frame.setSize(1270, 780);
                 frame.setLocationRelativeTo(null);
                 frame.setVisible(true);
-            } catch (IOException error) {
+            } catch (IOException | HospitalException error) {
                 JOptionPane.showMessageDialog(null, error.getMessage(), "Preview data unavailable",
                         JOptionPane.ERROR_MESSAGE);
             }
@@ -44,15 +50,10 @@ public final class PharmacyBillingPreview {
     }
 
     static JPanel createWorkspace() throws IOException {
-        Path temp = Files.createTempDirectory("smart-hospital-preview-");
-        temp.toFile().deleteOnExit();
-        Path invoiceFile = sampleFile(temp, "invoices.dat");
-        Path stockFile = sampleFile(temp, "stock.dat");
-        Path prescriptionFile = sampleFile(temp, "prescriptions.dat");
-        BillingService billing = new BillingService(new FileRepository<Invoice>(invoiceFile));
-        PharmacyService pharmacy = new PharmacyService(new FileRepository<Medication>(stockFile),
-                new FileRepository<Prescription>(prescriptionFile), billing);
-        seed(billing, pharmacy);
+        initializeData();
+        PreviewServices services = openServices(DATA_DIRECTORY);
+        BillingService billing = services.billing();
+        PharmacyService pharmacy = services.pharmacy();
 
         JPanel root = new JPanel(new BorderLayout());
         JPanel navigation = stack();
@@ -84,7 +85,7 @@ public final class PharmacyBillingPreview {
         navigation.add(Box.createVerticalStrut(7));
         navigation.add(billingTab);
         navigation.add(Box.createVerticalGlue());
-        navigation.add(label("Demo data", 12, false, LIGHT_MUTED));
+        navigation.add(label("Saved demo data", 12, false, LIGHT_MUTED));
         root.add(navigation, BorderLayout.WEST);
 
         CardLayout layout = new CardLayout();
@@ -153,27 +154,58 @@ public final class PharmacyBillingPreview {
         return button;
     }
 
-    private static Path sampleFile(Path directory, String name) {
-        Path file = directory.resolve(name);
-        file.toFile().deleteOnExit();
-        return file;
+    private static PreviewServices openServices(Path directory) {
+        BillingService billing = new BillingService(
+                new FileRepository<Invoice>(directory.resolve("invoices.dat")));
+        PharmacyService pharmacy = new PharmacyService(
+                new FileRepository<Medication>(directory.resolve("stock.dat")),
+                new FileRepository<Prescription>(directory.resolve("prescriptions.dat")), billing);
+        return new PreviewServices(billing, pharmacy);
     }
+
+    private static void initializeData() throws IOException {
+        if (Files.isDirectory(DATA_DIRECTORY)) return;
+
+        Path parent = Files.createDirectories(DATA_DIRECTORY.getParent());
+        Path staging = Files.createTempDirectory(parent, ".pharmacy-preview-");
+        boolean installed = false;
+        try {
+            PreviewServices services = openServices(staging);
+            seed(services.billing(), services.pharmacy());
+            try {
+                Files.move(staging, DATA_DIRECTORY);
+                installed = true;
+            } catch (FileAlreadyExistsException otherInstanceInitialized) {
+                if (!Files.isDirectory(DATA_DIRECTORY)) throw otherInstanceInitialized;
+            }
+        } finally {
+            if (!installed) {
+                try (var paths = Files.walk(staging)) {
+                    for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                        Files.delete(path);
+                    }
+                }
+            }
+        }
+    }
+
+    private record PreviewServices(BillingService billing, PharmacyService pharmacy) {}
 
     private static void seed(BillingService billing, PharmacyService pharmacy) {
         LocalDate today = LocalDate.now();
-        pharmacy.addMedication(new Medication("MED-101", "Paracetamol", "Pain relief", 64, 15, money("1.50")));
-        pharmacy.addMedication(new Medication("MED-208", "Cetirizine", "Allergy", 6, 10, money("2.25")));
-        pharmacy.addMedication(new Medication("MED-310", "Oral Rehydration Salts", "Hydration", 38, 12, money("3.50")));
-        pharmacy.addMedication(new Medication("MED-412", "Saline Nasal Spray", "Respiratory", 0, 8, money("24.00")));
-        pharmacy.addMedication(new Medication("MED-530", "Vitamin D", "Supplements", 26, 8, money("4.75")));
+        checkDemoSave(pharmacy.addMedication(new Medication("MED-101", "Paracetamol", "Pain relief", 64, 15, money("1.50"))));
+        checkDemoSave(pharmacy.addMedication(new Medication("MED-208", "Cetirizine", "Allergy", 6, 10, money("2.25"))));
+        checkDemoSave(pharmacy.addMedication(new Medication("MED-310", "Oral Rehydration Salts", "Hydration", 38, 12, money("3.50"))));
+        checkDemoSave(pharmacy.addMedication(new Medication("MED-412", "Saline Nasal Spray", "Respiratory", 0, 8, money("24.00"))));
+        checkDemoSave(pharmacy.addMedication(new Medication("MED-530", "Vitamin D", "Supplements", 26, 8, money("4.75"))));
 
         billing.createInvoice("V-1041", "PT-1204", money("250"), List.of(
                 new InvoiceItem("Laboratory screening", 1, money("120"))));
         billing.createInvoice("V-1042", "PT-1218", money("220"), List.of());
         billing.createInvoice("V-1043", "PT-1240", money("180"), List.of());
         billing.createInvoice("V-1044", "PT-1245", money("240"), List.of());
-        billing.pay("V-1041", new Payment("PAY-3041", money("150"), "Cash", today));
-        billing.pay("V-1043", new Payment("PAY-3042", money("180"), "Card", today));
+        checkDemoSave(billing.pay("V-1041", new Payment("PAY-3041", money("150"), "Cash", today)));
+        checkDemoSave(billing.pay("V-1043", new Payment("PAY-3042", money("180"), "Card", today)));
 
         pharmacy.submit(new Prescription("RX-1031", "PT-1204", "DR-014", List.of(
                 new PrescriptionItem("MED-101", 12, "As prescribed", "Per order", "3 days", ""),
@@ -182,7 +214,11 @@ public final class PharmacyBillingPreview {
                 new PrescriptionItem("MED-208", 6, "As prescribed", "Per order", "3 days", "")), today, "V-1042"));
         pharmacy.submit(new Prescription("RX-1033", "PT-1245", "DR-011", List.of(
                 new PrescriptionItem("MED-530", 10, "As prescribed", "Per order", "5 days", "")), today, "V-1044"));
-        pharmacy.dispense("RX-1032", Map.of(0, 2));
+        checkDemoSave(pharmacy.dispense("RX-1032", Map.of(0, 2)));
+    }
+
+    private static void checkDemoSave(String error) {
+        if (error != null) throw new IllegalStateException(error);
     }
 
     private static BigDecimal money(String value) {

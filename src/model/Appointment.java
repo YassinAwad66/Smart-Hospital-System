@@ -44,6 +44,9 @@ public class Appointment implements Identifiable {
     public LocalDateTime getStartTime() {
         return startTime;
     }
+   public LocalDateTime getEndTime() {
+    return startTime.plusMinutes(duration);
+   }
 
     public void setStartTime(LocalDateTime startTime) {
         this.startTime = startTime;
