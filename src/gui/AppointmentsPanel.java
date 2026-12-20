@@ -1,10 +1,10 @@
 package gui;
 
+import exceptions.HospitalException;
 import model.Appointment;
 import model.AppointmentStatus;
 import model.Department;
 import model.Doctor;
-import exceptions.HospitalException;
 import model.Patient;
 import service.AppointmentService;
 import service.DataListener;
@@ -27,7 +27,9 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /** Appointments screen: day or week grid, a side card for the selected slot, and the four actions. */
@@ -39,16 +41,16 @@ public class AppointmentsPanel extends JPanel implements DataListener {
 
     private enum Kind { OFF, PAST, FREE, GAP, BUSY }
 
-    /** One square of the grid. */
     private static final class Cell {
         final Kind kind;
         final LocalDateTime time;
         final Doctor doctor;
-        final Appointment appointment;   // only for BUSY
-        final String text;               // shown in the square
-        Cell(Kind kind, LocalDateTime time, Doctor doctor, Appointment appointment, String text) {
+        final Appointment appointment;
+        final String text;
+        final String subText;
+        Cell(Kind kind, LocalDateTime time, Doctor doctor, Appointment appointment, String text, String subText) {
             this.kind = kind; this.time = time; this.doctor = doctor;
-            this.appointment = appointment; this.text = text;
+            this.appointment = appointment; this.text = text; this.subText = subText;
         }
     }
 
@@ -56,22 +58,22 @@ public class AppointmentsPanel extends JPanel implements DataListener {
     private final PatientService patients;
 
     private final JSpinner dateSpinner = dateSpinner(LocalDate.now());
-    private final JButton dayButton = styledButton("Day", false);
-    private final JButton weekButton = styledButton("Week", false);
+    private final JButton dayButton = new JButton("Day");
+    private final JButton weekButton = new JButton("Week");
     private boolean weekView;
     private final JComboBox<Object> departmentBox = new JComboBox<>();
     private final JComboBox<Object> doctorBox = new JComboBox<>();
-    private final JLabel summary = styledLabel(" ", 13, false, UIKit.SECONDARY_TEXT);
+    private final JLabel summary = new JLabel(" ");
     private final GridModel gridModel = new GridModel();
     private final JTable grid = new JTable(gridModel);
-    private final JPanel side = styledCard();
-    private final JLabel statusLine = styledLabel(" ", 12, true, UIKit.ACCENT_COLOR);
+    private final JPanel side = UIKit.createCard(new BorderLayout(0, 12));
+    private final JLabel statusLine = new JLabel(" ");
     private boolean loading;
 
-    private final JButton bookButton = styledButton("Book this slot", false);
-    private final JButton rescheduleButton = styledButton("Reschedule", false);
-    private final JButton cancelButton = styledButton("Cancel appointment", false);
-    private final JButton noShowButton = styledButton("Mark no-show", false);
+    private final JButton bookButton = new JButton("Book this slot");
+    private final JButton rescheduleButton = new JButton("Reschedule");
+    private final JButton cancelButton = new JButton("Cancel appointment");
+    private final JButton noShowButton = new JButton("Mark no-show");
 
     public AppointmentsPanel(AppointmentService service, PatientService patients) {
         this.service = service;
@@ -80,11 +82,25 @@ public class AppointmentsPanel extends JPanel implements DataListener {
 
         setLayout(new BorderLayout(0, 12));
         UIKit.stylePanel(this);
-        setBorder(new EmptyBorder(20, 24, 20, 24));
+        setBorder(new EmptyBorder(20, 22, 16, 22));
+
+        UIKit.stylePrimaryButton(bookButton);
+        UIKit.styleSecondaryButton(rescheduleButton);
+        UIKit.styleDangerButton(cancelButton);
+        UIKit.styleSecondaryButton(noShowButton);
+        summary.setFont(UIKit.SMALL_FONT);
+        summary.setForeground(UIKit.SECONDARY_TEXT);
+        statusLine.setFont(UIKit.font(12, true));
+        statusLine.setForeground(UIKit.SUCCESS_COLOR);
+
         add(buildTop(), BorderLayout.NORTH);
-        add(buildGrid(), BorderLayout.CENTER);
-        side.setPreferredSize(new Dimension(280, 0));
-        add(side, BorderLayout.EAST);
+
+        JPanel body = new JPanel(new BorderLayout(14, 0));
+        body.setOpaque(false);
+        body.add(buildGrid(), BorderLayout.CENTER);
+        side.setPreferredSize(new Dimension(288, 0));
+        body.add(side, BorderLayout.EAST);
+        add(body, BorderLayout.CENTER);
         add(buildLegend(), BorderLayout.SOUTH);
 
         bookButton.addActionListener(e -> bookDialog());
@@ -118,45 +134,66 @@ public class AppointmentsPanel extends JPanel implements DataListener {
         SwingUtilities.invokeLater(this::refresh);
     }
 
-    /** Re-reads doctors and appointments (used after any change). */
     public void refresh() {
         fillDepartments();
         fillDoctors();
         rebuild();
     }
 
-    // ------------------------------------------------------------------ top bar
     private JComponent buildTop() {
         JPanel top = new JPanel(new BorderLayout(0, 12));
         top.setOpaque(false);
 
-        JPanel titles = new JPanel(new GridLayout(2, 1));
+        JPanel titles = new JPanel();
         titles.setOpaque(false);
-        titles.add(styledLabel("Appointments", 26, true, UIKit.TEXT_COLOR));
+        titles.setLayout(new BoxLayout(titles, BoxLayout.Y_AXIS));
+        JLabel title = new JLabel("Appointments Calendar");
+        UIKit.styleTitle(title);
+        titles.add(title);
+        titles.add(Box.createVerticalStrut(3));
         titles.add(summary);
 
-        JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        tools.setOpaque(false);
-        JButton prev = styledButton("<", false);
-        JButton next = styledButton(">", false);
-        JButton today = styledButton("Today", false);
+        JPanel toolbar = UIKit.createCard(new BorderLayout(10, 0));
+        toolbar.setBorder(new EmptyBorder(10, 14, 10, 14));
+
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        left.setOpaque(false);
+        JButton prev = new JButton("‹");
+        JButton next = new JButton("›");
+        JButton today = new JButton("Today");
+        UIKit.styleSecondaryButton(prev);
+        UIKit.styleSecondaryButton(next);
+        UIKit.styleSecondaryButton(today);
+        prev.setBorder(new EmptyBorder(7, 12, 7, 12));
+        next.setBorder(new EmptyBorder(7, 12, 7, 12));
+        today.setBorder(new EmptyBorder(7, 14, 7, 14));
         prev.addActionListener(e -> shiftDate(-1));
         next.addActionListener(e -> shiftDate(1));
         today.addActionListener(e -> dateSpinner.setValue(toDate(LocalDate.now())));
         dateSpinner.addChangeListener(e -> rebuild());
-        dateSpinner.setPreferredSize(new Dimension(150, 36));
+        dateSpinner.setPreferredSize(new Dimension(168, 36));
 
         dayButton.addActionListener(e -> { weekView = false; styleViewButtons(); rebuild(); });
         weekButton.addActionListener(e -> { weekView = true; styleViewButtons(); rebuild(); });
         styleViewButtons();
 
+        left.add(prev);
+        left.add(dateSpinner);
+        left.add(next);
+        left.add(today);
+        left.add(Box.createHorizontalStrut(8));
+        left.add(dayButton);
+        left.add(weekButton);
+
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        right.setOpaque(false);
         departmentBox.addActionListener(e -> { if (!loading) { fillDoctors(); rebuild(); } });
         doctorBox.addActionListener(e -> { if (!loading) rebuild(); });
         DefaultListCellRenderer names = new DefaultListCellRenderer() {
             @Override public Component getListCellRendererComponent(JList<?> list, Object value, int index,
                                                                    boolean sel, boolean focus) {
                 String text = value instanceof Department d ? d.getName()
-                        : value instanceof Doctor d ? d.getName() + "  (" + d.getSpecialty() + ")"
+                        : value instanceof Doctor d ? d.getName() + " (" + d.getSpecialty() + ")"
                         : String.valueOf(value);
                 return super.getListCellRendererComponent(list, text, index, sel, focus);
             }
@@ -165,28 +202,29 @@ public class AppointmentsPanel extends JPanel implements DataListener {
         doctorBox.setRenderer(names);
         UIKit.styleComboBox(departmentBox);
         UIKit.styleComboBox(doctorBox);
-        departmentBox.setPreferredSize(new Dimension(160, 36));
-        doctorBox.setPreferredSize(new Dimension(230, 36));
+        departmentBox.setPreferredSize(new Dimension(165, 36));
+        doctorBox.setPreferredSize(new Dimension(220, 36));
+        right.add(departmentBox);
+        right.add(doctorBox);
 
-        tools.add(prev);
-        tools.add(dateSpinner);
-        tools.add(next);
-        tools.add(today);
-        tools.add(Box.createHorizontalStrut(10));
-        tools.add(dayButton);
-        tools.add(weekButton);
-        tools.add(Box.createHorizontalStrut(10));
-        tools.add(departmentBox);
-        tools.add(doctorBox);
+        toolbar.add(left, BorderLayout.WEST);
+        toolbar.add(right, BorderLayout.EAST);
 
         top.add(titles, BorderLayout.NORTH);
-        top.add(tools, BorderLayout.CENTER);
+        top.add(toolbar, BorderLayout.CENTER);
         return top;
     }
 
     private void styleViewButtons() {
-        setChosen(dayButton, !weekView);
-        setChosen(weekButton, weekView);
+        if (!weekView) {
+            UIKit.stylePrimaryButton(dayButton);
+            UIKit.styleSecondaryButton(weekButton);
+        } else {
+            UIKit.styleSecondaryButton(dayButton);
+            UIKit.stylePrimaryButton(weekButton);
+        }
+        dayButton.setBorder(new EmptyBorder(7, 15, 7, 15));
+        weekButton.setBorder(new EmptyBorder(7, 15, 7, 15));
     }
 
     private void shiftDate(int steps) {
@@ -214,8 +252,22 @@ public class AppointmentsPanel extends JPanel implements DataListener {
         doctorBox.addItem(ALL_DOCTORS);
         Object restore = ALL_DOCTORS;
         Object dep = departmentBox.getSelectedItem();
-        String departmentId = dep instanceof Department d ? d.getId() : null;
-        for (Doctor d : service.activeDoctors(departmentId)) {
+
+        Map<String, Doctor> unique = new LinkedHashMap<>();
+        if (dep instanceof Department d) {
+            for (Doctor doc : service.activeDoctors(d.getId())) {
+                if (doc.isActive()) unique.put(doc.getId(), doc);
+            }
+        } else {
+            // Collect active doctors across all departments so "All departments" displays them
+            for (Department d : service.departments()) {
+                for (Doctor doc : service.activeDoctors(d.getId())) {
+                    if (doc.isActive()) unique.put(doc.getId(), doc);
+                }
+            }
+        }
+
+        for (Doctor d : unique.values()) {
             doctorBox.addItem(d);
             if (keep instanceof Doctor k && k.getId().equals(d.getId())) restore = d;
         }
@@ -223,10 +275,9 @@ public class AppointmentsPanel extends JPanel implements DataListener {
         loading = false;
     }
 
-    // ------------------------------------------------------------------ grid
     private JComponent buildGrid() {
         UIKit.styleTable(grid);
-        grid.setRowHeight(46);
+        grid.setRowHeight(52);
         grid.setShowGrid(false);
         grid.setIntercellSpacing(new Dimension(0, 0));
         grid.setCellSelectionEnabled(true);
@@ -241,13 +292,12 @@ public class AppointmentsPanel extends JPanel implements DataListener {
             }
         });
         JScrollPane scroll = new JScrollPane(grid);
-        scroll.setBorder(BorderFactory.createLineBorder(UIKit.BORDER_COLOR));
-        scroll.getViewport().setBackground(UIKit.SURFACE_COLOR);
-        JPanel wrap = new JPanel(new BorderLayout());
-        wrap.setOpaque(false);
-        wrap.setBorder(new EmptyBorder(0, 0, 0, 14));
-        wrap.add(scroll);
-        return wrap;
+        UIKit.styleScrollPane(scroll);
+
+        JPanel card = UIKit.createCard(new BorderLayout());
+        card.setBorder(new EmptyBorder(6, 6, 6, 6));
+        card.add(scroll, BorderLayout.CENTER);
+        return card;
     }
 
     private final class GridModel extends AbstractTableModel {
@@ -258,7 +308,10 @@ public class AppointmentsPanel extends JPanel implements DataListener {
         void set(List<String> columns, List<LocalTime> times, Cell[][] cells) {
             this.columns = columns; this.times = times; this.cells = cells;
             fireTableStructureChanged();
-            if (grid.getColumnCount() > 0) grid.getColumnModel().getColumn(0).setMaxWidth(70);
+            if (grid.getColumnCount() > 0) {
+                grid.getColumnModel().getColumn(0).setMaxWidth(76);
+                grid.getColumnModel().getColumn(0).setPreferredWidth(70);
+            }
         }
         @Override public int getRowCount() { return times.size(); }
         @Override public int getColumnCount() { return columns.size(); }
@@ -268,75 +321,147 @@ public class AppointmentsPanel extends JPanel implements DataListener {
     }
 
     private static final class CellRenderer extends DefaultTableCellRenderer {
+        private Color accentBar;
+        private boolean drawSelected;
+        private Cell currentCell;
+
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
                                                        boolean focus, int row, int column) {
             super.getTableCellRendererComponent(table, "", false, false, row, column);
+            accentBar = null;
+            drawSelected = false;
+            currentCell = null;
             setHorizontalAlignment(CENTER);
-            setFont(new Font(UIKit.BODY_FONT.getName(), Font.PLAIN, 12));
-            setBorder(BorderFactory.createMatteBorder(1, 1, 0, 0, UIKit.BORDER_COLOR));
-            if (!(value instanceof Cell cell)) {                    // time column
+            setBorder(new EmptyBorder(0, 8, 0, 8));
+
+            if (!(value instanceof Cell cell)) {
                 setText(String.valueOf(value));
+                setFont(UIKit.font(12, true));
                 setHorizontalAlignment(RIGHT);
                 setForeground(UIKit.SECONDARY_TEXT);
-                setBackground(UIKit.BACKGROUND_COLOR);
-                setBorder(new EmptyBorder(0, 0, 0, 10));
+                setBackground(UIKit.HEADER_BG);
+                setBorder(new EmptyBorder(0, 0, 0, 12));
                 return this;
             }
-            Color background;
-            Color foreground = UIKit.TEXT_COLOR;
+            currentCell = cell;
+            drawSelected = selected && (cell.kind == Kind.FREE || cell.kind == Kind.BUSY);
+
             switch (cell.kind) {
-                case FREE -> { background = new Color(0xE7F7EF); foreground = new Color(0x047857); setText("Free"); }
-                case BUSY -> { background = statusColor(cell.appointment.getStatus()); setText(cell.text); }
-                case PAST -> { background = new Color(0xF1F5F9); foreground = new Color(0x94A3B8); setText("past"); }
-                case GAP -> background = new Color(0xF8FAFC);
-                default -> background = new Color(0xE5E7EB);
-            }
-            setBackground(background);
-            setForeground(foreground);
-            if (selected && (cell.kind == Kind.FREE || cell.kind == Kind.BUSY)) {
-                setBorder(BorderFactory.createLineBorder(UIKit.ACCENT_COLOR, 3));
+                case FREE -> {
+                    setBackground(new Color(0x112C29));
+                    setForeground(UIKit.SUCCESS_COLOR);
+                    accentBar = new Color(52, 211, 153, 120);
+                    setFont(UIKit.font(12, true));
+                    setText("+ Free");
+                }
+                case BUSY -> {
+                    AppointmentStatus st = cell.appointment.getStatus();
+                    setBackground(statusBg(st));
+                    setForeground(Color.WHITE);
+                    accentBar = statusAccent(st);
+                    setFont(UIKit.font(12, false));
+                    if (!cell.text.isEmpty()) {
+                        setText("<html><center><b>" + UIKit.escapeHtml(cell.text)
+                                + "</b><br><span style='color:#CBD5E1;font-size:10px;'>"
+                                + UIKit.escapeHtml(cell.subText) + "</span></center></html>");
+                    } else {
+                        setText("");
+                    }
+                }
+                case PAST -> {
+                    setBackground(new Color(0x131C2E));
+                    setForeground(UIKit.MUTED_TEXT);
+                    setFont(UIKit.font(11, false));
+                    setText("past");
+                }
+                case GAP -> {
+                    setBackground(new Color(0x141F32));
+                    setText("");
+                }
+                default -> {
+                    setBackground(new Color(0x0E1624));
+                    setText("");
+                }
             }
             return this;
         }
+
+        @Override protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int w = getWidth(), h = getHeight();
+            g2.setColor(new Color(0x23334B));
+            g2.drawLine(0, 0, w, 0);
+            g2.drawLine(0, 0, 0, h);
+            if (currentCell != null && accentBar != null && currentCell.kind != Kind.OFF) {
+                g2.setColor(accentBar);
+                g2.fillRoundRect(2, 4, 4, Math.max(0, h - 8), 4, 4);
+            }
+            if (drawSelected) {
+                g2.setColor(UIKit.ACCENT_COLOR);
+                g2.setStroke(new BasicStroke(2.2f));
+                g2.drawRoundRect(2, 2, w - 5, h - 5, 6, 6);
+            }
+            g2.dispose();
+        }
     }
 
-    private static Color statusColor(AppointmentStatus s) {
+    private static Color statusBg(AppointmentStatus s) {
         return switch (s) {
-            case BOOKED -> new Color(0xBFDBFE);
-            case CHECKED_IN -> new Color(0xFDE68A);
-            case IN_PROGRESS -> new Color(0xDDD6FE);
-            case COMPLETED -> new Color(0xBBF7D0);
-            default -> new Color(0xE5E7EB);
+            case BOOKED -> new Color(0x172D50);
+            case CHECKED_IN -> new Color(0x3A2B14);
+            case IN_PROGRESS -> new Color(0x2D1E4D);
+            case COMPLETED -> new Color(0x13352D);
+            default -> new Color(0x2A1F2B);
+        };
+    }
+
+    private static Color statusAccent(AppointmentStatus s) {
+        return switch (s) {
+            case BOOKED -> UIKit.ACCENT_COLOR;
+            case CHECKED_IN -> UIKit.WARNING_COLOR;
+            case IN_PROGRESS -> UIKit.VIOLET_COLOR;
+            case COMPLETED -> UIKit.SUCCESS_COLOR;
+            default -> UIKit.ERROR_COLOR;
         };
     }
 
     private JComponent buildLegend() {
-        JPanel legend = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 0));
+        JPanel legend = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         legend.setOpaque(false);
-        legend.add(swatch("Free", new Color(0xE7F7EF)));
-        for (AppointmentStatus s : new AppointmentStatus[]{AppointmentStatus.BOOKED, AppointmentStatus.CHECKED_IN,
-                AppointmentStatus.IN_PROGRESS, AppointmentStatus.COMPLETED}) {
-            legend.add(swatch(s.name().replace('_', ' ').toLowerCase(), statusColor(s)));
-        }
-        legend.add(swatch("not working", new Color(0xE5E7EB)));
+        legend.add(swatch("Free slot", UIKit.SUCCESS_COLOR));
+        legend.add(swatch("Booked", statusAccent(AppointmentStatus.BOOKED)));
+        legend.add(swatch("Checked in", statusAccent(AppointmentStatus.CHECKED_IN)));
+        legend.add(swatch("In progress", statusAccent(AppointmentStatus.IN_PROGRESS)));
+        legend.add(swatch("Completed", statusAccent(AppointmentStatus.COMPLETED)));
+        legend.add(swatch("Not working", UIKit.MUTED_TEXT));
         return legend;
     }
 
     private JComponent swatch(String text, Color color) {
-        JLabel l = styledLabel("  " + text, 12, false, UIKit.SECONDARY_TEXT);
+        JLabel l = new JLabel(text);
+        l.setFont(UIKit.font(12, false));
+        l.setForeground(UIKit.SECONDARY_TEXT);
+        l.setIconTextGap(6);
         l.setIcon(new Icon() {
-            public void paintIcon(Component c, Graphics g, int x, int y) {
-                g.setColor(color); g.fillRoundRect(x, y, 16, 16, 4, 4);
-                g.setColor(UIKit.BORDER_COLOR); g.drawRoundRect(x, y, 16, 16, 4, 4);
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(UIKit.withAlpha(color, 55));
+                g2.fillRoundRect(x, y + 1, 14, 14, 5, 5);
+                g2.setColor(color);
+                g2.drawRoundRect(x, y + 1, 14, 14, 5, 5);
+                g2.fillOval(x + 4, y + 5, 6, 6);
+                g2.dispose();
             }
-            public int getIconWidth() { return 16; }
-            public int getIconHeight() { return 16; }
+            @Override public int getIconWidth() { return 14; }
+            @Override public int getIconHeight() { return 16; }
         });
         return l;
     }
 
-    /** Builds the squares for the chosen date, view, department and doctor. */
     private void rebuild() {
         if (loading) return;
         LocalDate date = selectedDate();
@@ -347,7 +472,7 @@ public class AppointmentsPanel extends JPanel implements DataListener {
         if (pick instanceof Doctor d) {
             shown.add(d);
         } else if (week) {
-            if (doctorBox.getItemCount() > 1) shown.add((Doctor) doctorBox.getItemAt(1));   // week needs one doctor
+            if (doctorBox.getItemCount() > 1) shown.add((Doctor) doctorBox.getItemAt(1));
         } else {
             for (int i = 1; i < doctorBox.getItemCount(); i++) shown.add((Doctor) doctorBox.getItemAt(i));
         }
@@ -359,7 +484,6 @@ public class AppointmentsPanel extends JPanel implements DataListener {
             return;
         }
 
-        // row height = largest step that fits every doctor's slots and hours
         int step = 0;
         LocalTime first = LocalTime.MAX, last = LocalTime.MIN;
         for (Doctor d : shown) {
@@ -408,7 +532,7 @@ public class AppointmentsPanel extends JPanel implements DataListener {
         grid.clearSelection();
 
         String range = week ? "Week of " + columnDate.get(0).format(NICE) : date.format(NICE);
-        summary.setText(range + "   |   " + booked + " booked   |   " + free + " free slots");
+        summary.setText(range + "   •   " + booked + " booked   •   " + free + " free slots");
         updateSide();
     }
 
@@ -416,23 +540,21 @@ public class AppointmentsPanel extends JPanel implements DataListener {
         LocalTime time = t.toLocalTime();
         boolean works = d.isActive() && d.getWorkingDays().contains(t.getDayOfWeek())
                 && !time.isBefore(d.getStartTime()) && time.isBefore(d.getEndTime());
-        if (!works) return new Cell(Kind.OFF, t, d, null, "");
+        if (!works) return new Cell(Kind.OFF, t, d, null, "", "");
         for (Appointment a : list) {
             if (!a.getStartTime().isAfter(t) && t.isBefore(a.getEndTime())) {
                 boolean firstRow = !a.getStartTime().isBefore(t) && a.getStartTime().isBefore(t.plusMinutes(step));
                 Patient p = patients.findById(a.getPatientId());
-                String label = firstRow
-                        ? "<html><center><b>" + (p == null ? a.getPatientId() : p.getName()) + "</b><br>"
-                                + a.getStatus().name().replace('_', ' ').toLowerCase() + "</center></html>"
-                        : "";
-                return new Cell(Kind.BUSY, t, d, a, label);
+                String name = firstRow ? (p == null ? a.getPatientId() : p.getName()) : "";
+                String statusText = firstRow ? a.getStatus().name().replace('_', ' ').toLowerCase() : "";
+                return new Cell(Kind.BUSY, t, d, a, name, statusText);
             }
         }
         boolean slotStart = java.time.Duration.between(d.getStartTime(), time).toMinutes() % d.getSlotMinutes() == 0
                 && d.worksAt(t);
-        if (!slotStart) return new Cell(Kind.GAP, t, d, null, "");
-        if (!t.isAfter(LocalDateTime.now())) return new Cell(Kind.PAST, t, d, null, "");
-        return new Cell(Kind.FREE, t, d, null, "");
+        if (!slotStart) return new Cell(Kind.GAP, t, d, null, "", "");
+        if (!t.isAfter(LocalDateTime.now())) return new Cell(Kind.PAST, t, d, null, "", "");
+        return new Cell(Kind.FREE, t, d, null, "", "");
     }
 
     private static int gcd(int a, int b) { return b == 0 ? a : gcd(b, a % b); }
@@ -449,10 +571,10 @@ public class AppointmentsPanel extends JPanel implements DataListener {
         return c == null ? null : c.appointment;
     }
 
-    // ------------------------------------------------------------------ side card
     private void updateSide() {
         side.removeAll();
         side.setLayout(new BorderLayout(0, 12));
+        side.setBorder(new EmptyBorder(18, 18, 18, 18));
         Cell c = selectedCell();
         boolean free = c != null && c.kind == Kind.FREE;
         Appointment a = c == null ? null : c.appointment;
@@ -460,28 +582,68 @@ public class AppointmentsPanel extends JPanel implements DataListener {
         JPanel info = new JPanel();
         info.setOpaque(false);
         info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
-        info.add(styledLabel("Selected slot", 12, true, UIKit.SECONDARY_TEXT));
-        info.add(Box.createVerticalStrut(8));
+
+        JLabel slotTitle = new JLabel("SELECTED SLOT");
+        slotTitle.setFont(UIKit.font(10, true));
+        slotTitle.setForeground(UIKit.MUTED_TEXT);
+        slotTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        info.add(slotTitle);
+        info.add(Box.createVerticalStrut(10));
+
         if (c == null || (c.kind != Kind.FREE && c.kind != Kind.BUSY)) {
-            info.add(styledLabel("<html>Click a green square to book,<br>or a coloured one to manage<br>an appointment.</html>",
-                    13, false, UIKit.SECONDARY_TEXT));
+            JComponent ic = UIKit.createIconBadge(UIKit.Glyph.APPOINTMENTS, UIKit.SECONDARY_TEXT,
+                    new Color(148, 163, 184, 24), 46);
+            ic.setAlignmentX(Component.LEFT_ALIGNMENT);
+            info.add(ic);
+            info.add(Box.createVerticalStrut(12));
+            JLabel hint = new JLabel("<html><div style='width:185px;'>Click a green <b>+ Free</b> slot to book, or click any appointment block to reschedule or cancel.</div></html>");
+            hint.setFont(UIKit.BODY_FONT);
+            hint.setForeground(UIKit.SECONDARY_TEXT);
+            hint.setAlignmentX(Component.LEFT_ALIGNMENT);
+            info.add(hint);
         } else {
-            info.add(styledLabel(c.doctor.getName(), 17, true, UIKit.TEXT_COLOR));
-            info.add(styledLabel(c.doctor.getSpecialty(), 12, false, UIKit.SECONDARY_TEXT));
+            JLabel docName = new JLabel(c.doctor.getName());
+            docName.setFont(UIKit.font(17, true));
+            docName.setForeground(UIKit.TEXT_COLOR);
+            docName.setAlignmentX(Component.LEFT_ALIGNMENT);
+            info.add(docName);
+
+            JLabel spec = new JLabel(c.doctor.getSpecialty());
+            spec.setFont(UIKit.SMALL_FONT);
+            spec.setForeground(UIKit.SECONDARY_TEXT);
+            spec.setAlignmentX(Component.LEFT_ALIGNMENT);
+            info.add(spec);
             info.add(Box.createVerticalStrut(10));
+
             LocalDateTime when = a == null ? c.time : a.getStartTime();
-            info.add(styledLabel(when.format(NICE) + "  " + when.format(HOUR), 14, true, UIKit.ACCENT_COLOR));
-            info.add(Box.createVerticalStrut(10));
+            JLabel timeBadge = UIKit.createBadge(when.format(NICE) + "  •  " + when.format(HOUR),
+                    UIKit.ACCENT_COLOR, UIKit.withAlpha(UIKit.ACCENT_COLOR, 34));
+            timeBadge.setAlignmentX(Component.LEFT_ALIGNMENT);
+            info.add(timeBadge);
+            info.add(Box.createVerticalStrut(12));
+
             if (free) {
-                info.add(styledLabel(c.doctor.getSlotMinutes() + " minute slot - available", 13, false, UIKit.TEXT_COLOR));
+                JLabel avail = UIKit.createBadge(c.doctor.getSlotMinutes() + " min slot • Available",
+                        UIKit.SUCCESS_COLOR, UIKit.withAlpha(UIKit.SUCCESS_COLOR, 34));
+                avail.setAlignmentX(Component.LEFT_ALIGNMENT);
+                info.add(avail);
             } else {
                 Patient p = patients.findById(a.getPatientId());
-                info.add(styledLabel(p == null ? a.getPatientId() : p.getName(), 15, true, UIKit.TEXT_COLOR));
-                info.add(styledLabel(a.getPatientId() + (p == null ? "" : "  |  " + p.getPhone()), 12, false, UIKit.SECONDARY_TEXT));
-                info.add(Box.createVerticalStrut(8));
-                JLabel badge = styledLabel("  " + a.getStatus().name().replace('_', ' ') + "  ", 12, true, UIKit.TEXT_COLOR);
-                badge.setOpaque(true);
-                badge.setBackground(statusColor(a.getStatus()));
+                JLabel pName = new JLabel(p == null ? a.getPatientId() : p.getName());
+                pName.setFont(UIKit.font(15, true));
+                pName.setForeground(UIKit.TEXT_COLOR);
+                pName.setAlignmentX(Component.LEFT_ALIGNMENT);
+                info.add(pName);
+                JLabel pMeta = new JLabel(a.getPatientId() + (p == null ? "" : "  •  " + p.getPhone()));
+                pMeta.setFont(UIKit.SMALL_FONT);
+                pMeta.setForeground(UIKit.SECONDARY_TEXT);
+                pMeta.setAlignmentX(Component.LEFT_ALIGNMENT);
+                info.add(pMeta);
+                info.add(Box.createVerticalStrut(10));
+
+                Color ac = statusAccent(a.getStatus());
+                JLabel badge = UIKit.createBadge(a.getStatus().name().replace('_', ' '), ac, UIKit.withAlpha(ac, 42));
+                badge.setAlignmentX(Component.LEFT_ALIGNMENT);
                 info.add(badge);
             }
         }
@@ -491,25 +653,14 @@ public class AppointmentsPanel extends JPanel implements DataListener {
         rescheduleButton.setEnabled(a != null && a.getStatus() == AppointmentStatus.BOOKED);
         cancelButton.setEnabled(a != null && a.getStatus().canMoveTo(AppointmentStatus.CANCELLED));
         noShowButton.setEnabled(a != null && a.getStatus().canMoveTo(AppointmentStatus.NO_SHOW));
+
         JPanel buttons = new JPanel(new GridLayout(4, 1, 0, 8));
         buttons.setOpaque(false);
-        for (JButton b : new JButton[]{bookButton, rescheduleButton, cancelButton, noShowButton}) {
-            b.setOpaque(true);
-            if (!b.isEnabled()) {
-                b.setForeground(UIKit.SECONDARY_TEXT);
-                b.setBackground(UIKit.BACKGROUND_COLOR);
-            } else if (b == bookButton) {
-                b.setForeground(UIKit.TEXT_COLOR);
-                b.setBackground(UIKit.PRIMARY_COLOR);
-            } else if (b == cancelButton) {
-                b.setForeground(UIKit.TEXT_COLOR);
-                b.setBackground(UIKit.ERROR_COLOR);
-            } else {
-                b.setForeground(UIKit.TEXT_COLOR);
-                b.setBackground(UIKit.SURFACE_COLOR);
-            }
-            buttons.add(b);
-        }
+        buttons.add(bookButton);
+        buttons.add(rescheduleButton);
+        buttons.add(noShowButton);
+        buttons.add(cancelButton);
+
         JPanel south = new JPanel(new BorderLayout(0, 8));
         south.setOpaque(false);
         south.add(statusLine, BorderLayout.NORTH);
@@ -519,8 +670,6 @@ public class AppointmentsPanel extends JPanel implements DataListener {
         side.repaint();
     }
 
-    // ------------------------------------------------------------------ actions
-    /** Runs a service call; shows its refusal message, or a short success line. */
     private void run(Supplier<String> action, String success) {
         try {
             String refused = action.get();
@@ -528,7 +677,7 @@ public class AppointmentsPanel extends JPanel implements DataListener {
                 UIKit.showError(this, refused);
                 statusLine.setText(" ");
             } else {
-                statusLine.setText(success);   // the grid itself refreshes through onDataChanged
+                statusLine.setText(success);
             }
         } catch (HospitalException e) {
             UIKit.showError(this, e.getMessage());
@@ -542,15 +691,18 @@ public class AppointmentsPanel extends JPanel implements DataListener {
                 Dialog.ModalityType.APPLICATION_MODAL);
 
         JTextField search = new JTextField();
-        UIKit.styleTextField(search);
+        JPanel searchBox = UIKit.createSearchField(search, "Search active patients by ID, name or phone");
         DefaultListModel<Patient> found = new DefaultListModel<>();
         JList<Patient> list = new JList<>(found);
+        UIKit.styleList(list);
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        list.setFixedCellHeight(34);
         list.setCellRenderer(new DefaultListCellRenderer() {
             @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
                 Patient p = (Patient) v;
-                return super.getListCellRendererComponent(l, "  " + p.getId() + "   " + p.getName() + "   " + p.getPhone(), i, s, f);
+                JLabel lbl = (JLabel) super.getListCellRendererComponent(l,
+                        p.getId() + "   •   " + p.getName() + "   •   " + p.getPhone(), i, s, f);
+                lbl.setBorder(new EmptyBorder(0, 12, 0, 12));
+                return lbl;
             }
         });
         Runnable fill = () -> {
@@ -558,15 +710,20 @@ public class AppointmentsPanel extends JPanel implements DataListener {
             for (Patient p : patients.search(search.getText())) if (p.isActive()) found.addElement(p);
         };
         search.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) { fill.run(); }
-            public void removeUpdate(DocumentEvent e) { fill.run(); }
-            public void changedUpdate(DocumentEvent e) { fill.run(); }
+            @Override public void insertUpdate(DocumentEvent e) { fill.run(); }
+            @Override public void removeUpdate(DocumentEvent e) { fill.run(); }
+            @Override public void changedUpdate(DocumentEvent e) { fill.run(); }
         });
         fill.run();
 
-        JLabel error = styledLabel(" ", 12, true, UIKit.ERROR_COLOR);
-        JButton confirm = styledButton("Book", true);
-        JButton cancel = styledButton("Cancel", false);
+        JLabel error = new JLabel(" ");
+        error.setFont(UIKit.font(12, true));
+        error.setForeground(UIKit.ERROR_COLOR);
+
+        JButton confirm = new JButton("Confirm Booking");
+        JButton cancel = new JButton("Cancel");
+        UIKit.stylePrimaryButton(confirm);
+        UIKit.styleSecondaryButton(cancel);
         cancel.addActionListener(e -> dialog.dispose());
         confirm.addActionListener(e -> {
             Patient p = list.getSelectedValue();
@@ -576,38 +733,38 @@ public class AppointmentsPanel extends JPanel implements DataListener {
                 service.book(p.getId(), cell.doctor.getId(), cell.time);
                 statusLine.setText("Booked " + p.getName() + " at " + cell.time.format(HOUR) + ".");
                 dialog.dispose();
-            } catch (HospitalException ex) {
-                error.setText(ex.getMessage());
-            }
-            catch (IllegalArgumentException ex) {
+            } catch (HospitalException | IllegalArgumentException ex) {
                 error.setText(ex.getMessage());
             }
         });
 
-        JPanel head = new JPanel(new GridLayout(2, 1));
-        head.setOpaque(false);
-        head.add(styledLabel(cell.doctor.getName() + "  -  " + cell.doctor.getSpecialty(), 16, true, UIKit.TEXT_COLOR));
-        head.add(styledLabel(cell.time.format(NICE) + " at " + cell.time.format(HOUR), 14, true, UIKit.ACCENT_COLOR));
+        JPanel root = UIKit.createGradientPanel();
+        root.setLayout(new BorderLayout(0, 12));
+        root.setBorder(new EmptyBorder(20, 22, 18, 22));
 
-        JPanel body = new JPanel(new BorderLayout(0, 8));
-        UIKit.stylePanel(body);
-        body.setBorder(new EmptyBorder(16, 22, 8, 22));
-        JPanel top = new JPanel(new BorderLayout(0, 10));
-        top.setOpaque(false);
-        top.add(head, BorderLayout.NORTH);
-        top.add(search, BorderLayout.SOUTH);
-        search.setToolTipText("Search active patients by ID, name or phone");
-        body.add(top, BorderLayout.NORTH);
+        JPanel head = new JPanel();
+        head.setOpaque(false);
+        head.setLayout(new BoxLayout(head, BoxLayout.Y_AXIS));
+        JLabel t = new JLabel("Book Appointment");
+        UIKit.styleHeading(t);
+        JLabel meta = new JLabel(cell.doctor.getName() + " (" + cell.doctor.getSpecialty() + ")  •  "
+                + cell.time.format(NICE) + " at " + cell.time.format(HOUR));
+        meta.setFont(UIKit.font(12, true));
+        meta.setForeground(UIKit.ACCENT_COLOR);
+        head.add(t);
+        head.add(Box.createVerticalStrut(4));
+        head.add(meta);
+
+        JPanel center = new JPanel(new BorderLayout(0, 10));
+        center.setOpaque(false);
+        center.add(searchBox, BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(list);
-        list.setForeground(UIKit.TEXT_COLOR);
-        list.setBackground(UIKit.SURFACE_COLOR);
-        scroll.getViewport().setBackground(UIKit.SURFACE_COLOR);
-        scroll.setPreferredSize(new Dimension(420, 200));
-        body.add(scroll, BorderLayout.CENTER);
+        UIKit.styleScrollPane(scroll);
+        scroll.setPreferredSize(new Dimension(440, 210));
+        center.add(scroll, BorderLayout.CENTER);
 
         JPanel foot = new JPanel(new BorderLayout(0, 8));
-        foot.setBackground(UIKit.BACKGROUND_COLOR);
-        foot.setBorder(new EmptyBorder(0, 22, 16, 22));
+        foot.setOpaque(false);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         buttons.setOpaque(false);
         buttons.add(cancel);
@@ -615,8 +772,12 @@ public class AppointmentsPanel extends JPanel implements DataListener {
         foot.add(error, BorderLayout.NORTH);
         foot.add(buttons, BorderLayout.SOUTH);
 
-        dialog.add(body, BorderLayout.CENTER);
-        dialog.add(foot, BorderLayout.SOUTH);
+        root.add(head, BorderLayout.NORTH);
+        root.add(center, BorderLayout.CENTER);
+        root.add(foot, BorderLayout.SOUTH);
+
+        dialog.setContentPane(root);
+        UIKit.bindEscape(dialog);
         dialog.getRootPane().setDefaultButton(confirm);
         dialog.pack();
         dialog.setLocationRelativeTo(this);
@@ -633,9 +794,13 @@ public class AppointmentsPanel extends JPanel implements DataListener {
         JSpinner day = dateSpinner(a.getStartTime().toLocalDate().isBefore(LocalDate.now())
                 ? LocalDate.now() : a.getStartTime().toLocalDate());
         JComboBox<LocalDateTime> slots = new JComboBox<>();
+        UIKit.styleComboBox(slots);
         slots.setRenderer(new DefaultListCellRenderer() {
             @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
-                return super.getListCellRendererComponent(l, v == null ? "" : ((LocalDateTime) v).format(HOUR), i, s, f);
+                JLabel lbl = (JLabel) super.getListCellRendererComponent(l,
+                        v == null ? "No free slots on this day" : ((LocalDateTime) v).format(HOUR), i, s, f);
+                lbl.setBorder(new EmptyBorder(4, 10, 4, 10));
+                return lbl;
             }
         });
         Runnable fill = () -> {
@@ -645,44 +810,65 @@ public class AppointmentsPanel extends JPanel implements DataListener {
         day.addChangeListener(e -> fill.run());
         fill.run();
 
-        JLabel error = styledLabel(" ", 12, true, UIKit.ERROR_COLOR);
-        JButton confirm = styledButton("Move appointment", true);
-        JButton cancel = styledButton("Cancel", false);
+        JLabel error = new JLabel(" ");
+        error.setFont(UIKit.font(12, true));
+        error.setForeground(UIKit.ERROR_COLOR);
+
+        JButton confirm = new JButton("Move Appointment");
+        JButton cancel = new JButton("Cancel");
+        UIKit.stylePrimaryButton(confirm);
+        UIKit.styleSecondaryButton(cancel);
         cancel.addActionListener(e -> dialog.dispose());
         confirm.addActionListener(e -> {
             LocalDateTime chosen = (LocalDateTime) slots.getSelectedItem();
             String problem = Validator.firstError(
                     Validator.required(chosen == null ? null : chosen.toString(), "New time"),
                     chosen == null ? null : Validator.future(chosen, "New time"));
-            if (problem != null) { error.setText(problem.equals("New time is required.")
-                    ? "No free slot chosen. Try another day." : problem); return; }
+            if (problem != null) {
+                error.setText(problem.equals("New time is required.")
+                        ? "No free slot chosen. Try another day." : problem);
+                return;
+            }
             try {
                 service.reschedule(a.getId(), chosen);
                 statusLine.setText("Moved to " + chosen.format(NICE) + " " + chosen.format(HOUR) + ".");
                 dialog.dispose();
-            } catch (HospitalException ex) {
-                error.setText(ex.getMessage());
-            }
-            catch (IllegalStateException ex) {
+            } catch (HospitalException | IllegalStateException ex) {
                 error.setText(ex.getMessage());
             }
         });
 
-        JPanel body = new JPanel(new GridLayout(0, 1, 0, 6));
-        UIKit.stylePanel(body);
-        body.setBorder(new EmptyBorder(16, 22, 8, 22));
-        body.add(styledLabel("Move " + (patients.findById(a.getPatientId()) == null ? a.getPatientId()
-                : patients.findById(a.getPatientId()).getName()), 16, true, UIKit.TEXT_COLOR));
-        body.add(styledLabel("Now: " + a.getStartTime().format(NICE) + " at " + a.getStartTime().format(HOUR)
-                + "  (" + (doctor == null ? "" : doctor.getName()) + ")", 12, false, UIKit.SECONDARY_TEXT));
-        body.add(styledLabel("New date", 12, true, UIKit.SECONDARY_TEXT));
-        body.add(day);
-        body.add(styledLabel("New time (free slots only)", 12, true, UIKit.SECONDARY_TEXT));
-        body.add(slots);
+        JPanel root = UIKit.createGradientPanel();
+        root.setLayout(new BorderLayout(0, 12));
+        root.setBorder(new EmptyBorder(20, 22, 18, 22));
+
+        Patient pat = patients.findById(a.getPatientId());
+        JPanel body = new JPanel(new GridBagLayout());
+        body.setOpaque(false);
+        GridBagConstraints g = new GridBagConstraints();
+        g.fill = GridBagConstraints.HORIZONTAL; g.weightx = 1; g.gridx = 0;
+        g.gridy = 0; g.insets = new Insets(0, 0, 2, 0);
+        JLabel t = new JLabel("Reschedule " + (pat == null ? a.getPatientId() : pat.getName()));
+        UIKit.styleHeading(t);
+        body.add(t, g);
+        g.gridy = 1; g.insets = new Insets(0, 0, 14, 0);
+        JLabel nowLbl = new JLabel("Currently: " + a.getStartTime().format(NICE) + " at " + a.getStartTime().format(HOUR)
+                + (doctor == null ? "" : "  (" + doctor.getName() + ")"));
+        UIKit.styleSecondaryLabel(nowLbl);
+        body.add(nowLbl, g);
+        g.gridy = 2; g.insets = new Insets(0, 0, 4, 0);
+        JLabel dLbl = new JLabel("New date"); dLbl.setFont(UIKit.font(12, true)); dLbl.setForeground(UIKit.SECONDARY_TEXT);
+        body.add(dLbl, g);
+        g.gridy = 3; g.insets = new Insets(0, 0, 12, 0);
+        body.add(day, g);
+        g.gridy = 4; g.insets = new Insets(0, 0, 4, 0);
+        JLabel sLbl = new JLabel("New time (free slots only)"); sLbl.setFont(UIKit.font(12, true)); sLbl.setForeground(UIKit.SECONDARY_TEXT);
+        body.add(sLbl, g);
+        g.gridy = 5; g.insets = new Insets(0, 0, 4, 0);
+        body.add(slots, g);
 
         JPanel foot = new JPanel(new BorderLayout(0, 8));
-        foot.setBackground(UIKit.BACKGROUND_COLOR);
-        foot.setBorder(new EmptyBorder(0, 22, 16, 22));
+        foot.setOpaque(false);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         buttons.setOpaque(false);
         buttons.add(cancel);
@@ -690,58 +876,23 @@ public class AppointmentsPanel extends JPanel implements DataListener {
         foot.add(error, BorderLayout.NORTH);
         foot.add(buttons, BorderLayout.SOUTH);
 
-        dialog.add(body, BorderLayout.CENTER);
-        dialog.add(foot, BorderLayout.SOUTH);
+        root.add(body, BorderLayout.CENTER);
+        root.add(foot, BorderLayout.SOUTH);
+
+        dialog.setContentPane(root);
+        UIKit.bindEscape(dialog);
         dialog.getRootPane().setDefaultButton(confirm);
         dialog.pack();
-        dialog.setMinimumSize(new Dimension(380, 0));
+        dialog.setMinimumSize(new Dimension(410, 0));
         dialog.setLocationRelativeTo(this);
         dialog.setVisible(true);
     }
 
-    // ------------------------------------------------------------------ date helpers
     private static JSpinner dateSpinner(LocalDate initial) {
         JSpinner s = new JSpinner(new SpinnerDateModel(toDate(initial), null, null, java.util.Calendar.DAY_OF_MONTH));
         s.setEditor(new JSpinner.DateEditor(s, "EEE dd MMM yyyy"));
-        s.setFont(new Font(UIKit.BODY_FONT.getName(), Font.BOLD, 13));
+        UIKit.styleSpinner(s);
         return s;
-    }
-
-    private static JLabel styledLabel(String text, int size, boolean bold, Color color) {
-        JLabel label = new JLabel(text);
-        if (size >= 24) {
-            UIKit.styleTitle(label);
-        } else if (size >= 18) {
-            UIKit.styleHeading(label);
-        } else if (UIKit.SECONDARY_TEXT.equals(color)) {
-            UIKit.styleSecondaryLabel(label);
-        } else {
-            UIKit.styleLabel(label);
-        }
-        label.setFont(new Font(UIKit.BODY_FONT.getName(), bold ? Font.BOLD : Font.PLAIN, size));
-        label.setForeground(color);
-        return label;
-    }
-
-    private static JButton styledButton(String text, boolean primary) {
-        JButton button = new JButton(text);
-        if (primary) {
-            UIKit.stylePrimaryButton(button);
-        } else {
-            UIKit.styleSecondaryButton(button);
-        }
-        return button;
-    }
-
-    private static JPanel styledCard() {
-        JPanel card = new JPanel();
-        UIKit.styleCard(card);
-        return card;
-    }
-
-    private static void setChosen(JButton button, boolean chosen) {
-        button.setBackground(chosen ? UIKit.PRIMARY_COLOR : UIKit.SURFACE_COLOR);
-        button.setForeground(UIKit.TEXT_COLOR);
     }
 
     private LocalDate selectedDate() { return toLocal(dateSpinner.getValue()); }

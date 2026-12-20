@@ -20,7 +20,7 @@ public class Main {
         try {
             Files.createDirectories(DATABASE);
             // One FileRepository per entity. All services share the same objects.
-            Repository<User> rawUsers = file("users");
+            Repository<User> rawUsers = FileRepository.users(DATABASE.resolve("users.csv"));
             Repository<ActivityEntry> logs = file("activity");
 
             // First-run administrator is created before enabling write permission checks.
@@ -48,17 +48,25 @@ public class Main {
             AdminService[] session = new AdminService[1];
             Supplier<User> current = () -> session[0] == null ? null : session[0].getCurrentUser();
 
-            Repository<Doctor> rawDoctors = file("doctors");
-            Repository<Appointment> rawAppointments = file("appointments");
+            Repository<Doctor> rawDoctors =
+                    FileRepository.doctors(DATABASE.resolve("doctors.csv"));
+            Repository<Appointment> rawAppointments =
+                    FileRepository.appointments(DATABASE.resolve("appointments.csv"));
             Repository<Consultation> rawConsultations = file("consultations");
             Repository<User> users = protect(rawUsers, logs, current, "User", rawAppointments, rawConsultations);
             Repository<Doctor> doctors = protect(rawDoctors, logs, current, "Doctor", rawAppointments, rawConsultations);
-            Repository<Department> departments = protect(Main.<Department>file("departments"), logs, current, "Department", rawAppointments, rawConsultations);
-            Repository<Patient> patients = protect(Main.<Patient>file("patients"), logs, current, "Patient", rawAppointments, rawConsultations);
+            Repository<Department> departments = protect(
+                    FileRepository.departments(DATABASE.resolve("departments.csv")),
+                    logs, current, "Department", rawAppointments, rawConsultations);
+            Repository<Patient> patients = protect(
+                    FileRepository.patients(DATABASE.resolve("patients.csv")),
+                    logs, current, "Patient", rawAppointments, rawConsultations);
             AuthorizedRepository<Appointment> appointments = protect(rawAppointments, logs, current, "Appointment", rawAppointments, rawConsultations);
             Repository<QueueEntry> queue = protect(Main.<QueueEntry>file("queue"), logs, current, "QueueEntry", rawAppointments, rawConsultations);
             Repository<Consultation> consultations = protect(rawConsultations, logs, current, "Consultation", rawAppointments, rawConsultations);
-            Repository<Medication> medications = protect(Main.<Medication>file("medications"), logs, current, "Medication", rawAppointments, rawConsultations);
+            Repository<Medication> medications = protect(
+                    FileRepository.medications(DATABASE.resolve("medications.csv")),
+                    logs, current, "Medication", rawAppointments, rawConsultations);
             Repository<Prescription> prescriptions = protect(Main.<Prescription>file("prescriptions"), logs, current, "Prescription", rawAppointments, rawConsultations);
             Repository<Invoice> invoices = protect(Main.<Invoice>file("invoices"), logs, current, "Invoice", rawAppointments, rawConsultations);
 
@@ -89,7 +97,7 @@ public class Main {
     }
 
     private static <T extends Identifiable> Repository<T> file(String name) {
-        return new FileRepository<>(DATABASE.resolve(name + ".dat"));
+        return new FileRepository<>(DATABASE.resolve(name + ".csv"));
     }
 
     private static <T extends Identifiable> AuthorizedRepository<T> protect(Repository<T> repository,

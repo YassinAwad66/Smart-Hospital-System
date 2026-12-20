@@ -1,9 +1,6 @@
 package model;
 
 import java.io.Serializable;
-import java.nio.charset.StandardCharsets;
-import java.security.*;
-import java.util.HexFormat;
 import exceptions.HospitalException;
 import validation.Validator;
 
@@ -11,8 +8,7 @@ public class User implements Identifiable, Serializable {
     private static final long serialVersionUID = 1L;
     private final String id;
     private String username;
-    private String passwordHash;
-    private String salt;
+    private String password;
     private Role role;
     private String doctorId;
     private boolean active;
@@ -31,8 +27,7 @@ public class User implements Identifiable, Serializable {
     public User(User other) {
         id = other.id;
         username = other.username;
-        passwordHash = other.passwordHash;
-        salt = other.salt;
+        password = other.password;
         role = other.role;
         doctorId = other.doctorId;
         active = other.active;
@@ -40,6 +35,7 @@ public class User implements Identifiable, Serializable {
 
     public String getId() { return id; }
     public String getUsername() { return username; }
+    public String getPassword() { return password; }
     public Role getRole() { return role; }
     public String getDoctorId() { return doctorId; }
     public boolean isActive() { return active; }
@@ -64,24 +60,10 @@ public class User implements Identifiable, Serializable {
     public void setPassword(String password) {
         String error = Validator.password(password);
         if (error != null) throw new HospitalException(error);
-        byte[] bytes = new byte[16];
-        new SecureRandom().nextBytes(bytes);
-        salt = HexFormat.of().formatHex(bytes);
-        passwordHash = hash(password, salt);
+        this.password = password;
     }
 
     public boolean checkPassword(String password) {
-        if (password == null) return false;
-        return MessageDigest.isEqual(passwordHash.getBytes(StandardCharsets.UTF_8),
-                hash(password, salt).getBytes(StandardCharsets.UTF_8));
-    }
-
-    private static String hash(String password, String salt) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest((salt + password).getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new HospitalException("Cannot hash password.", e);
-        }
+        return password != null && password.equals(this.password);
     }
 }

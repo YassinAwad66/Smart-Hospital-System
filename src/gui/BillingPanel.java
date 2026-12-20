@@ -2,7 +2,6 @@ package gui;
 
 import model.DiscountPolicy;
 import model.Invoice;
-import model.Payment;
 import service.BillingService;
 import validation.Validator;
 
@@ -84,7 +83,7 @@ public final class BillingPanel extends JPanel {
         searchBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, search.getPreferredSize().height));
         searchBox.add(search);
         filters.add(searchBox);
-        unpaidOnly.setOpaque(false);
+        UIKit.styleCheckBox(unpaidOnly);
         unpaidOnly.setForeground(INK);
         filters.add(Box.createVerticalStrut(5));
         filters.add(unpaidOnly);

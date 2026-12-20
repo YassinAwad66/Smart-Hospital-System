@@ -156,10 +156,10 @@ public final class PharmacyBillingPreview {
 
     private static PreviewServices openServices(Path directory) {
         BillingService billing = new BillingService(
-                new FileRepository<Invoice>(directory.resolve("invoices.dat")));
+                new FileRepository<Invoice>(directory.resolve("invoices.csv")));
         PharmacyService pharmacy = new PharmacyService(
-                new FileRepository<Medication>(directory.resolve("stock.dat")),
-                new FileRepository<Prescription>(directory.resolve("prescriptions.dat")), billing);
+                new FileRepository<Medication>(directory.resolve("stock.csv")),
+                new FileRepository<Prescription>(directory.resolve("prescriptions.csv")), billing);
         return new PreviewServices(billing, pharmacy);
     }
 

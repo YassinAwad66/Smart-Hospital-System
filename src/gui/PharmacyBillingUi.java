@@ -110,15 +110,14 @@ final class PharmacyBillingUi {
         JPanel icon = new JPanel(new GridBagLayout());
         icon.setOpaque(false);
         icon.add(iconBadge(glyph, attention ? WARNING : PRIMARY,
-                CANVAS, 38));
+                UIKit.withAlpha(attention ? WARNING : PRIMARY, 36), 40));
         card.add(icon, BorderLayout.LINE_START);
         return card;
     }
 
     static JPanel overview(JPanel... metrics) {
         JPanel strip = card(new GridLayout(1, metrics.length));
-        strip.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(LINE), new EmptyBorder(10, 12, 10, 12)));
+        strip.setBorder(new EmptyBorder(12, 14, 12, 14));
         for (int i = 0; i < metrics.length; i++) {
             JPanel cell = new JPanel(new BorderLayout());
             cell.setOpaque(false);
@@ -131,7 +130,7 @@ final class PharmacyBillingUi {
 
     static JPanel split(JPanel list, JPanel detail, int listWidth) {
         JPanel shell = card(new BorderLayout());
-        shell.setBorder(BorderFactory.createLineBorder(LINE));
+        shell.setBorder(new EmptyBorder(2, 2, 2, 2));
         list.setPreferredSize(new Dimension(listWidth, 0));
         list.setMinimumSize(new Dimension(245, 0));
         detail.setMinimumSize(new Dimension(360, 0));
@@ -185,8 +184,10 @@ final class PharmacyBillingUi {
             @Override protected void paintComponent(Graphics graphics) {
                 Graphics2D paint = (Graphics2D) graphics.create();
                 smooth(paint);
-                paint.setColor(CANVAS);
-                paint.fillRoundRect(0, 0, getWidth(), getHeight(), 18, 18);
+                paint.setColor(new Color(0x111C2F));
+                paint.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                paint.setColor(LINE);
+                paint.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
                 paint.dispose();
             }
         };
@@ -272,9 +273,19 @@ final class PharmacyBillingUi {
     }
 
     static JPanel facts() {
-        JPanel band = new JPanel(new GridLayout(1, 0, 12, 0));
-        band.setBackground(CANVAS);
-        band.setBorder(new EmptyBorder(10, 12, 10, 12));
+        JPanel band = new JPanel(new GridLayout(1, 0, 12, 0)) {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                smooth(g2);
+                g2.setColor(new Color(0x111C2F));
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                g2.setColor(LINE);
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
+                g2.dispose();
+            }
+        };
+        band.setOpaque(false);
+        band.setBorder(new EmptyBorder(10, 14, 10, 14));
         band.setAlignmentX(Component.LEFT_ALIGNMENT);
         band.setMaximumSize(new Dimension(Integer.MAX_VALUE, 67));
         return band;
@@ -335,37 +346,28 @@ final class PharmacyBillingUi {
         };
         UIKit.styleTable(table);
         table.setShowVerticalLines(false);
-        table.setGridColor(LINE);
+        table.setGridColor(new Color(0x24344D));
         table.setIntercellSpacing(new Dimension(0, 1));
         table.setFillsViewportHeight(true);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.getTableHeader().setFont(font(12, true));
-        table.getTableHeader().setBackground(CANVAS);
-        table.getTableHeader().setForeground(MUTED);
         table.getTableHeader().setReorderingAllowed(false);
-        
-        table.getTableHeader().setDefaultRenderer(new DefaultTableCellRenderer() {
-            @Override public Component getTableCellRendererComponent(JTable source, Object value,
-                        boolean selected, boolean focus, int row, int column) {
-                super.getTableCellRendererComponent(source, value, selected, focus, row, column);
-                setFont(font(11, true));
-                setForeground(MUTED);
-                setBackground(CANVAS);
-                setBorder(new EmptyBorder(0, 9, 0, 8));
-                setHorizontalAlignment(SwingConstants.LEFT);
-                return this;
-            }
-        });
+
         DefaultTableCellRenderer cell = new DefaultTableCellRenderer() {
             private Color pillInk;
             private Color pillBackground;
 
             @Override public Component getTableCellRendererComponent(JTable source, Object value,
                         boolean selected, boolean focus, int row, int column) {
-                super.getTableCellRendererComponent(source, value, selected, focus, row, column);
-                setBorder(focus ? BorderFactory.createMatteBorder(0, 2, 0, 0, PRIMARY)
-                        : new EmptyBorder(0, 8, 0, 8));
-                setBackground(selected ? UIKit.PRIMARY_HOVER : SURFACE);
+                super.getTableCellRendererComponent(source, value, selected, false, row, column);
+                int[] hover = (int[]) source.getClientProperty("UIKit.hoveredRow");
+                setBorder(new EmptyBorder(0, 10, 0, 10));
+                if (selected) {
+                    setBackground(new Color(37, 99, 235, 165));
+                } else if (hover != null && row == hover[0]) {
+                    setBackground(UIKit.SURFACE_HOVER);
+                } else {
+                    setBackground(row % 2 == 0 ? SURFACE : new Color(0x1C2B42));
+                }
                 setHorizontalAlignment(value instanceof Number ? SwingConstants.RIGHT : SwingConstants.LEFT);
                 if (value instanceof BigDecimal amount) setText(amount.toPlainString());
                 String status = "Status".equals(source.getColumnName(column))
@@ -375,18 +377,18 @@ final class PharmacyBillingUi {
                 switch (status) {
                     case "paid", "in stock" -> {
                         pillInk = SUCCESS;
-                        pillBackground = CANVAS;
+                        pillBackground = UIKit.withAlpha(SUCCESS, 40);
                     }
                     case "low stock", "partial", "partially paid", "pending" -> {
                         pillInk = WARNING;
-                        pillBackground = CANVAS;
+                        pillBackground = UIKit.withAlpha(WARNING, 40);
                     }
                     case "out of stock", "unpaid", "cancelled" -> {
                         pillInk = DANGER;
-                        pillBackground = CANVAS;
+                        pillBackground = UIKit.withAlpha(DANGER, 42);
                     }
                 }
-                setForeground(INK);
+                setForeground(selected ? Color.WHITE : INK);
                 return this;
             }
 
@@ -401,13 +403,15 @@ final class PharmacyBillingUi {
                 paint.fillRect(0, 0, getWidth(), getHeight());
                 paint.setFont(font(11, true));
                 FontMetrics metrics = paint.getFontMetrics();
-                int width = Math.min(getWidth() - 12, metrics.stringWidth(getText()) + 16);
-                int y = (getHeight() - 22) / 2;
+                int width = Math.min(getWidth() - 12, metrics.stringWidth(getText()) + 18);
+                int y = (getHeight() - 24) / 2;
                 paint.setColor(pillBackground);
-                paint.fillRoundRect(7, y, width, 22, 22, 22);
+                paint.fillRoundRect(7, y, width, 24, 24, 24);
+                paint.setColor(UIKit.withAlpha(pillInk, 110));
+                paint.drawRoundRect(7, y, width, 24, 24, 24);
                 paint.setColor(pillInk);
-                paint.clipRect(7, y, width, 22);
-                paint.drawString(getText(), 14, y + (22 - metrics.getHeight()) / 2 + metrics.getAscent());
+                paint.clipRect(8, y, Math.max(0, width - 2), 24);
+                paint.drawString(getText(), 16, y + (24 - metrics.getHeight()) / 2 + metrics.getAscent());
                 paint.dispose();
             }
         };
@@ -421,44 +425,14 @@ final class PharmacyBillingUi {
     static JScrollPane scroll(JTable table, int preferredHeight) {
         JScrollPane scroll = new JScrollPane(table);
         scroll.setColumnHeaderView(table.getTableHeader());
-        scroll.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, LINE));
-        scroll.getViewport().setBackground(SURFACE);
+        UIKit.styleScrollPane(scroll);
         scroll.setPreferredSize(new Dimension(0, preferredHeight));
         return scroll;
     }
 
     static JTabbedPane tabs() {
         JTabbedPane tabs = new JTabbedPane();
-        tabs.setFont(font(13, true));
-        tabs.setForeground(INK);
-        tabs.setOpaque(false);
-        tabs.setUI(new BasicTabbedPaneUI() {
-            @Override protected void installDefaults() {
-                super.installDefaults();
-                tabInsets = new Insets(8, 14, 10, 14);
-                selectedTabPadInsets = new Insets(0, 0, 0, 0);
-                tabAreaInsets = new Insets(0, 0, 4, 0);
-                contentBorderInsets = new Insets(0, 0, 0, 0);
-            }
-
-            @Override protected void paintTabBackground(Graphics graphics, int placement, int index,
-                        int x, int y, int width, int height, boolean selected) {
-                if (selected) {
-                    graphics.setColor(TINT);
-                    graphics.fillRoundRect(x + 1, y, width - 3, height - 3, 8, 8);
-                }
-            }
-
-            @Override protected void paintTabBorder(Graphics graphics, int placement, int index,
-                        int x, int y, int width, int height, boolean selected) {
-                if (selected) {
-                    graphics.setColor(PRIMARY);
-                    graphics.fillRect(x + 7, y + height - 3, width - 14, 2);
-                }
-            }
-
-            @Override protected void paintContentBorder(Graphics graphics, int placement, int selectedIndex) {}
-        });
+        UIKit.styleTabbedPane(tabs);
         return tabs;
     }
 
@@ -516,8 +490,9 @@ final class PharmacyBillingUi {
         JDialog dialog = new JDialog(window, title, Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
 
-        JPanel content = new JPanel(new BorderLayout(0, 16));
-        UIKit.styleCard(content);
+        JPanel content = UIKit.createGradientPanel();
+        content.setLayout(new BorderLayout(0, 16));
+        content.setBorder(new EmptyBorder(20, 24, 18, 24));
         content.add(label(title, UIKit.HEADING_FONT.getSize(), true, INK), BorderLayout.NORTH);
         content.add(body, BorderLayout.CENTER);
 

@@ -141,7 +141,7 @@ public final class PharmacyPanel extends JPanel {
         searchBox.add(inventorySearch);
         filters.add(searchBox);
         filters.add(Box.createVerticalStrut(4));
-        lowOnly.setOpaque(false);
+        UIKit.styleCheckBox(lowOnly);
         lowOnly.setForeground(INK);
         filters.add(lowOnly);
         list.add(filters, BorderLayout.NORTH);

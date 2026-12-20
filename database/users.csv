@@ -1,0 +1,5 @@
+id,username,password,role,doctorId,active
+U001,admin,admin123,ADMIN,,true
+U002,reception,reception123,RECEPTIONIST,,true
+U003,dr.mohamed,doctor123,DOCTOR,D001,true
+f5e83bd1-f55b-4e59-b607-105cdd2716db,awad,awad1234,RECEPTIONIST,,true

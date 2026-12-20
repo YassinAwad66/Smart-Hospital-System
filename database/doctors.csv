@@ -1,0 +1,4 @@
+id,name,phone,departmentId,specialty,workingDays,startTime,endTime,slotMinutes,fee,active
+D001,Dr. Mohamed Hassan,01011112222,DEP001,Cardiology,MONDAY;WEDNESDAY;FRIDAY,09:00,17:00,30,350.00,true
+D002,Dr. Sara Nabil,01122223333,DEP002,Neurology,TUESDAY;THURSDAY,10:00,18:00,30,400.00,true
+D003,Dr. Ahmed Khaled,01233334444,DEP003,Pediatrics,MONDAY;TUESDAY;WEDNESDAY;THURSDAY,08:30,15:30,20,250.00,true

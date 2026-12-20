@@ -1,0 +1,5 @@
+id,name,category,stock,reorderLevel,price
+MED001,Paracetamol,Pain Relief,120,20,2.50
+MED002,Amoxicillin,Antibiotic,40,10,15.00
+MED003,Vitamin C,Vitamins,80,15,8.00
+MED004,Insulin,Diabetes,25,8,45.00
