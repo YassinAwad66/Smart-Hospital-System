@@ -43,7 +43,7 @@ public class MainFrame extends JFrame {
         addScreen("Doctors", () -> new DoctorsPanel(admin));
         addScreen("Patients", () -> new PatientsPanel(patients, appointments));
         addScreen("Appointments", () -> new AppointmentsPanel(appointments, patients));
-        addScreen("Queue", () -> new QueuePanel(queue));
+        addScreen("Queue", () -> new QueuePanel(queue, admin.getActiveDoctors()));
         addScreen("Schedule", () -> schedule(appointments));
         addScreen("Consultation", () -> new ConsultationPanel(consultations, appointments, patients,
                 pharmacy, queue, user.getDoctorId()));
