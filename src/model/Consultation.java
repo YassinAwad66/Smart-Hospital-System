@@ -1,6 +1,9 @@
 package model;
 
-public class Consultation implements Identifiable {
+import java.io.Serializable;
+
+public class Consultation implements Identifiable, Serializable {
+    private static final long serialVersionUID = 1L;
     private String id;
     private String patientId;
     private String doctorId;

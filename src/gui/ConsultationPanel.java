@@ -1,11 +1,7 @@
 package gui;
 
 import model.*;
-import service.AppointmentService;
-import service.ConsultationService;
-import service.PatientService;
-import service.PharmacyService;
-import service.QueueService;
+import service.*;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -13,650 +9,387 @@ import java.awt.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 public class ConsultationPanel extends JPanel {
 
-    private final ConsultationService consultationService;
-    private final AppointmentService appointmentService;
-    private final PatientService patientService;
-    private final PharmacyService pharmacyService;
-    private final QueueService queueService;
-
+    private final ConsultationService consultations;
+    private final AppointmentService appointments;
+    private final PatientService patients;
+    private final PharmacyService pharmacy;
+    private final QueueService queue;
     private final String doctorId;
 
-    private final JComboBox<Appointment> appointmentBox = new JComboBox<>();
-    private final JLabel patientNameLabel = new JLabel("No patient selected");
-    private final JLabel patientMetaLabel = new JLabel("Select a checked-in or in-progress appointment to begin.");
-    private final JPanel allergySlot = new JPanel(new GridBagLayout());
-    private final JLabel testsTotalLabel = UIKit.createBadge("Total: 0.00", UIKit.ACCENT_COLOR,
-            UIKit.withAlpha(UIKit.ACCENT_COLOR, 34));
+    private final JComboBox<Appointment> visits = new JComboBox<>();
+    private final JLabel patient = new JLabel("No patient selected");
+    private final JTextArea history = new JTextArea();
+    private final JTextArea symptoms = new JTextArea();
+    private final JTextArea vitals = new JTextArea();
+    private final JTextArea diagnosis = new JTextArea();
+    private final JTextArea notes = new JTextArea();
+    private final JTextField fee = new JTextField(8);
 
-    private final JTextArea historyArea = new JTextArea();
-    private final JTextArea symptomsArea = new JTextArea(4, 20);
-    private final JTextArea vitalsArea = new JTextArea(4, 20);
-    private final JTextArea diagnosisArea = new JTextArea(4, 20);
-    private final JTextArea notesArea = new JTextArea(4, 20);
-    private final JTextField feeField = new JTextField(10);
+    private final DefaultListModel<PrescriptionItem> medicines = new DefaultListModel<>();
+    private final DefaultListModel<InvoiceItem> tests = new DefaultListModel<>();
 
-    private final DefaultListModel<PrescriptionItem> medicineModel = new DefaultListModel<>();
-    private final DefaultListModel<InvoiceItem> testsModel = new DefaultListModel<>();
-    private final List<PrescriptionItem> medicines = new ArrayList<>();
-    private final List<InvoiceItem> testCharges = new ArrayList<>();
-    private final Map<String, String> medNames = new HashMap<>();
+    private String currentId;
+    private boolean loading;
 
-    public ConsultationPanel(
-            ConsultationService consultationService,
-            AppointmentService appointmentService,
-            PatientService patientService,
-            PharmacyService pharmacyService,
-            QueueService queueService,
-            String doctorId) {
+    public ConsultationPanel(ConsultationService consultations,
+                             AppointmentService appointments,
+                             PatientService patients,
+                             PharmacyService pharmacy,
+                             QueueService queue, String doctorId) {
 
-        this.consultationService = consultationService;
-        this.appointmentService = appointmentService;
-        this.patientService = patientService;
-        this.pharmacyService = pharmacyService;
-        this.queueService = queueService;
+        this.consultations = consultations;
+        this.appointments = appointments;
+        this.patients = patients;
+        this.pharmacy = pharmacy;
+        this.queue = queue;
         this.doctorId = doctorId;
 
-        setLayout(new BorderLayout(0, 14));
-        UIKit.stylePanel(this);
+        setLayout(new BorderLayout(10, 14));
         setBorder(new EmptyBorder(20, 22, 18, 22));
+        UIKit.stylePanel(this);
 
-        add(buildHeader(), BorderLayout.NORTH);
+        add(header(), BorderLayout.NORTH);
 
         JTabbedPane tabs = new JTabbedPane();
         UIKit.styleTabbedPane(tabs);
-        tabs.addTab("Consultation Notes", createVisitTab());
-        tabs.addTab("Medical History", createHistoryTab());
-        tabs.addTab("Prescription", createPrescriptionTab());
-        tabs.addTab("Lab Tests", createTestsTab());
+        tabs.addTab("Notes", notesPanel());
+        tabs.addTab("History", new JScrollPane(history));
+        tabs.addTab("Prescription", listPanel(medicines, this::addMedicine));
+        tabs.addTab("Lab Tests", listPanel(tests, this::addTest));
         add(tabs, BorderLayout.CENTER);
 
-        add(buildFooter(), BorderLayout.SOUTH);
+        JPanel footer = UIKit.createCard(new FlowLayout(FlowLayout.RIGHT));
+        footer.add(new JLabel("Consultation Fee"));
+        footer.add(fee);
+        footer.add(button("Complete Visit", this::completeVisit));
+        add(footer, BorderLayout.SOUTH);
 
-        appointmentBox.addActionListener(e -> showPatientDetails());
-        loadAppointments();
+        visits.addActionListener(e -> {
+            if (!loading) showPatient();
+        });
+
+        loadVisits();
     }
 
-    private JPanel buildHeader() {
-        JPanel header = new JPanel(new BorderLayout(0, 12));
-        header.setOpaque(false);
+    private JPanel header() {
+        JPanel panel = UIKit.createCard(new BorderLayout(10, 10));
 
-        JPanel titles = new JPanel();
-        titles.setOpaque(false);
-        titles.setLayout(new BoxLayout(titles, BoxLayout.Y_AXIS));
         JLabel title = new JLabel("Patient Consultation");
         UIKit.styleTitle(title);
-        JLabel sub = new JLabel("Record clinical notes, review history, prescribe medication, and order tests.");
-        UIKit.styleSecondaryLabel(sub);
-        titles.add(title);
-        titles.add(Box.createVerticalStrut(3));
-        titles.add(sub);
 
-        JButton refreshBtn = new JButton("Refresh");
-        UIKit.styleSecondaryButton(refreshBtn);
-        refreshBtn.setIcon(UIKit.createGlyphIcon(UIKit.Glyph.REFRESH, UIKit.SECONDARY_TEXT, 14));
-        refreshBtn.setIconTextGap(6);
-        refreshBtn.addActionListener(e -> loadAppointments());
+        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        controls.setOpaque(false);
 
-        JPanel titleRow = new JPanel(new BorderLayout());
-        titleRow.setOpaque(false);
-        titleRow.add(titles, BorderLayout.WEST);
-        JPanel rw = new JPanel(new GridBagLayout());
-        rw.setOpaque(false);
-        rw.add(refreshBtn);
-        titleRow.add(rw, BorderLayout.EAST);
+        UIKit.styleComboBox(visits);
+        visits.setPreferredSize(new Dimension(240, 36));
 
-        // Selection + patient banner card
-        JPanel card = UIKit.createCard(new BorderLayout(16, 0));
-        card.setBorder(new EmptyBorder(12, 16, 12, 16));
+        visits.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(
+                    JList<?> list, Object value, int index,
+                    boolean selected, boolean focus) {
 
-        JPanel selectRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        selectRow.setOpaque(false);
-        JLabel apptLabel = new JLabel("Appointment");
-        apptLabel.setFont(UIKit.font(12, true));
-        apptLabel.setForeground(UIKit.SECONDARY_TEXT);
-        UIKit.styleComboBox(appointmentBox);
-        appointmentBox.setPreferredSize(new Dimension(260, 38));
-        appointmentBox.setRenderer(new DefaultListCellRenderer() {
-            @Override public Component getListCellRendererComponent(JList<?> list, Object value, int index,
-                                                                   boolean selected, boolean focus) {
-                super.getListCellRendererComponent(list, value, index, selected, focus);
-                if (value instanceof Appointment appointment) {
-                    Patient p = patientService.findById(appointment.getPatientId());
-                    String name = p == null ? appointment.getPatientId() : p.getName();
-                    setText(name + "  •  " + appointment.getStatus().name().replace('_', ' '));
-                } else {
-                    setText("No active visits today");
+                super.getListCellRendererComponent(
+                        list, value, index, selected, focus);
+
+                if (value instanceof Appointment a) {
+                    setText(a.getPatientId() + " | " + a.getStatus());
                 }
                 return this;
             }
         });
-        JButton startButton = new JButton("Start Visit");
-        UIKit.stylePrimaryButton(startButton);
-        startButton.addActionListener(e -> startVisit());
-        selectRow.add(apptLabel);
-        selectRow.add(appointmentBox);
-        selectRow.add(startButton);
 
-        JPanel info = new JPanel();
-        info.setOpaque(false);
-        info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
-        patientNameLabel.setFont(UIKit.font(16, true));
-        patientNameLabel.setForeground(UIKit.TEXT_COLOR);
-        patientMetaLabel.setFont(UIKit.font(12, false));
-        patientMetaLabel.setForeground(UIKit.SECONDARY_TEXT);
-        info.add(patientNameLabel);
-        info.add(Box.createVerticalStrut(2));
-        info.add(patientMetaLabel);
-
-        allergySlot.setOpaque(false);
-        JPanel rightBanner = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
-        rightBanner.setOpaque(false);
-        rightBanner.add(info);
-        rightBanner.add(allergySlot);
-
-        card.add(selectRow, BorderLayout.WEST);
-        card.add(rightBanner, BorderLayout.EAST);
-
-        header.add(titleRow, BorderLayout.NORTH);
-        header.add(card, BorderLayout.CENTER);
-        return header;
-    }
-
-    private JPanel buildFooter() {
-        JPanel footer = UIKit.createCard(new BorderLayout(12, 0));
-        footer.setBorder(new EmptyBorder(12, 18, 12, 18));
-
-        JLabel tip = new JLabel("Complete Visit saves consultation notes, prescription, tests, and creates the invoice.");
-        UIKit.styleSecondaryLabel(tip);
-
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        actions.setOpaque(false);
-        JLabel feeLabel = new JLabel("Consultation Fee");
-        feeLabel.setFont(UIKit.font(12, true));
-        feeLabel.setForeground(UIKit.SECONDARY_TEXT);
-        UIKit.styleTextField(feeField);
-        feeField.setPreferredSize(new Dimension(115, 38));
-
-        JButton completeButton = new JButton("Complete Visit");
-        UIKit.stylePrimaryButton(completeButton);
-        completeButton.setIcon(UIKit.createGlyphIcon(UIKit.Glyph.CHECK, Color.WHITE, 15));
-        completeButton.setIconTextGap(6);
-        completeButton.addActionListener(e -> completeVisit());
-
-        actions.add(feeLabel);
-        actions.add(feeField);
-        actions.add(completeButton);
-
-        footer.add(tip, BorderLayout.WEST);
-        footer.add(actions, BorderLayout.EAST);
-        return footer;
-    }
-
-    private JPanel createVisitTab() {
-        JPanel grid = new JPanel(new GridLayout(2, 2, 14, 14));
-        grid.setOpaque(false);
-
-        UIKit.styleTextArea(symptomsArea);
-        UIKit.styleTextArea(vitalsArea);
-        UIKit.styleTextArea(diagnosisArea);
-        UIKit.styleTextArea(notesArea);
-
-        grid.add(createAreaCard("Symptoms", "Chief complaints & duration", symptomsArea));
-        grid.add(createAreaCard("Vitals", "BP, HR, temperature, SpO2", vitalsArea));
-        grid.add(createAreaCard("Diagnosis", "Primary clinical assessment", diagnosisArea));
-        grid.add(createAreaCard("Clinical Notes", "Follow-up plan & advice", notesArea));
-        return grid;
-    }
-
-    private JPanel createAreaCard(String title, String subtitle, JTextArea area) {
-        JPanel panel = UIKit.createCard(new BorderLayout(0, 8));
-        panel.setBorder(new EmptyBorder(14, 16, 14, 16));
-
-        JPanel head = new JPanel();
-        head.setOpaque(false);
-        head.setLayout(new BoxLayout(head, BoxLayout.Y_AXIS));
-        JLabel label = new JLabel(title);
-        label.setFont(UIKit.font(14, true));
-        label.setForeground(UIKit.TEXT_COLOR);
-        JLabel sub = new JLabel(subtitle);
-        sub.setFont(UIKit.font(11, false));
-        sub.setForeground(UIKit.SECONDARY_TEXT);
-        head.add(label);
-        head.add(sub);
-
-        JScrollPane scroll = new JScrollPane(area);
-        UIKit.styleScrollPane(scroll);
-        panel.add(head, BorderLayout.NORTH);
-        panel.add(scroll, BorderLayout.CENTER);
-        return panel;
-    }
-
-    private JPanel createHistoryTab() {
-        JPanel panel = UIKit.createCard(new BorderLayout(0, 10));
-        JLabel title = new JLabel("Previous Consultations");
-        UIKit.styleHeading(title);
-
-        UIKit.styleTextArea(historyArea);
-        historyArea.setEditable(false);
-        JScrollPane scroll = new JScrollPane(historyArea);
-        UIKit.styleScrollPane(scroll);
+        controls.add(visits);
+        controls.add(button("Start Visit", this::startVisit));
+        controls.add(button("Refresh", this::loadVisits));
 
         panel.add(title, BorderLayout.NORTH);
-        panel.add(scroll, BorderLayout.CENTER);
+        panel.add(controls, BorderLayout.CENTER);
+        panel.add(patient, BorderLayout.SOUTH);
         return panel;
     }
 
-    private JPanel createPrescriptionTab() {
-        JPanel panel = UIKit.createCard(new BorderLayout(0, 12));
+    private JButton button(String text, Runnable action) {
+        JButton button = new JButton(text);
+        UIKit.styleSecondaryButton(button);
 
-        JPanel top = new JPanel(new BorderLayout());
-        top.setOpaque(false);
-        JLabel heading = new JLabel("Prescription Items");
-        UIKit.styleHeading(heading);
-        JButton addButton = new JButton("Add Medication");
-        UIKit.stylePrimaryButton(addButton);
-        addButton.setIcon(UIKit.createGlyphIcon(UIKit.Glyph.PLUS, Color.WHITE, 14));
-        addButton.setIconTextGap(6);
-        JButton removeButton = new JButton("Remove Selected");
-        UIKit.styleSecondaryButton(removeButton);
-        JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        btns.setOpaque(false);
-        btns.add(removeButton);
-        btns.add(addButton);
-        top.add(heading, BorderLayout.WEST);
-        top.add(btns, BorderLayout.EAST);
-
-        JList<PrescriptionItem> list = new JList<>(medicineModel);
-        UIKit.styleList(list);
-        list.setFixedCellHeight(48);
-        list.setCellRenderer((l, item, index, selected, focus) -> {
-            JPanel row = new JPanel(new BorderLayout(10, 0));
-            row.setOpaque(true);
-            row.setBackground(selected ? new Color(37, 99, 235, 165)
-                    : index % 2 == 0 ? UIKit.SURFACE_COLOR : new Color(0x1C2B42));
-            row.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(0x24344D)),
-                    new EmptyBorder(6, 14, 6, 14)));
-            String mName = medNames.getOrDefault(item.getMedicationId(), item.getMedicationId());
-            JLabel name = new JLabel(mName + "   •   " + item.getDosage() + "   •   " + item.getFrequency());
-            name.setFont(UIKit.font(13, true));
-            name.setForeground(selected ? Color.WHITE : UIKit.TEXT_COLOR);
-            JLabel sub = new JLabel("Duration: " + item.getDuration()
-                    + (item.getInstructions() == null || item.getInstructions().isBlank() ? "" : "   |   " + item.getInstructions()));
-            sub.setFont(UIKit.font(11, false));
-            sub.setForeground(selected ? new Color(0xE2E8F0) : UIKit.SECONDARY_TEXT);
-            JPanel col = new JPanel();
-            col.setOpaque(false);
-            col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
-            col.add(name);
-            col.add(sub);
-            row.add(col, BorderLayout.CENTER);
-            row.add(UIKit.createBadge("Qty: " + item.getQuantity(), UIKit.ACCENT_COLOR,
-                    UIKit.withAlpha(UIKit.ACCENT_COLOR, 36)), BorderLayout.EAST);
-            return row;
-        });
-
-        addButton.addActionListener(e -> addMedication());
-        removeButton.addActionListener(e -> {
-            int index = list.getSelectedIndex();
-            if (index >= 0) {
-                medicines.remove(index);
-                medicineModel.remove(index);
+        button.addActionListener(e -> {
+            try {
+                action.run();
+            } catch (RuntimeException ex) {
+                UIKit.showError(this, ex.getMessage());
             }
         });
 
-        JScrollPane scroll = new JScrollPane(list);
-        UIKit.styleScrollPane(scroll);
-        panel.add(top, BorderLayout.NORTH);
-        panel.add(scroll, BorderLayout.CENTER);
+        return button;
+    }
+
+    private JPanel notesPanel() {
+        JPanel panel = new JPanel(new GridLayout(2, 2, 10, 10));
+        panel.setOpaque(false);
+
+        String[] titles = {"Symptoms", "Vitals", "Diagnosis", "Clinical Notes"};
+        JTextArea[] areas = {symptoms, vitals, diagnosis, notes};
+
+        for (int i = 0; i < areas.length; i++) {
+            UIKit.styleTextArea(areas[i]);
+
+            JPanel card = UIKit.createCard(new BorderLayout(0, 8));
+            card.setBorder(new EmptyBorder(10, 12, 10, 12));
+            card.add(new JLabel(titles[i]), BorderLayout.NORTH);
+            card.add(new JScrollPane(areas[i]), BorderLayout.CENTER);
+            panel.add(card);
+        }
+
+        UIKit.styleTextArea(history);
+        history.setEditable(false);
+        UIKit.styleTextField(fee);
         return panel;
     }
 
-    private void addMedication() {
-        JComboBox<Medication> medicationBox = new JComboBox<>();
-        for (Medication medication : pharmacyService.inventory()) {
-            medicationBox.addItem(medication);
-            medNames.put(medication.getId(), medication.getName());
-        }
-        UIKit.styleComboBox(medicationBox);
-        medicationBox.setRenderer(new DefaultListCellRenderer() {
-            @Override public Component getListCellRendererComponent(JList<?> list, Object value, int index,
-                                                                   boolean selected, boolean focus) {
-                super.getListCellRendererComponent(list, value, index, selected, focus);
-                if (value instanceof Medication medication) {
-                    setText(medication.getName() + "  (Stock: " + medication.getStock() + ")");
+    private <T> JPanel listPanel(DefaultListModel<T> model, Runnable add) {
+        JPanel panel = UIKit.createCard(new BorderLayout(8, 8));
+        JList<T> list = new JList<>(model);
+        UIKit.styleList(list);
+
+        list.setCellRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(
+                    JList<?> l, Object value, int index,
+                    boolean selected, boolean focus) {
+
+                super.getListCellRendererComponent(
+                        l, value, index, selected, focus);
+
+                if (value instanceof InvoiceItem item) {
+                    setText(item.getDescription() + " | " + item.amount());
+                } else if (value instanceof PrescriptionItem item) {
+                    setText(item.getMedicationId() + " | "
+                            + item.getDosage() + " | " + item.getFrequency()
+                            + " | " + item.getDuration()
+                            + " | Qty: " + item.getQuantity()
+                            + " | " + item.getInstructions());
                 }
+
                 return this;
             }
         });
 
-        JTextField quantity = new JTextField("1");
-        JTextField dosage = new JTextField();
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        actions.add(button("Add", add));
+        actions.add(button("Remove", () -> {
+            int index = list.getSelectedIndex();
+            if (index >= 0) model.remove(index);
+        }));
+
+        panel.add(new JScrollPane(list), BorderLayout.CENTER);
+        panel.add(actions, BorderLayout.SOUTH);
+        return panel;
+    }
+
+    private boolean form(String title, JComponent... fields) {
+        JPanel panel = new JPanel(new GridLayout(0, 1, 5, 5));
+
+        for (int i = 0; i < fields.length; i += 2) {
+            panel.add(fields[i]);
+            panel.add(fields[i + 1]);
+        }
+
+        return UIKit.showFormDialog(this, title, "", panel, "Add");
+    }
+
+    private void addMedicine() {
+        JComboBox<Medication> box = new JComboBox<>();
+        pharmacy.inventory().forEach(box::addItem);
+
+        JTextField qty = new JTextField("1");
+        JTextField dose = new JTextField();
         JTextField frequency = new JTextField();
         JTextField duration = new JTextField();
         JTextField instructions = new JTextField();
-        for (JTextField f : new JTextField[]{quantity, dosage, frequency, duration, instructions}) UIKit.styleTextField(f);
 
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setOpaque(false);
-        GridBagConstraints g = new GridBagConstraints();
-        g.fill = GridBagConstraints.HORIZONTAL;
-        g.weightx = 1;
-        g.gridx = 0;
-        Object[][] rows = {
-                {"Medication", medicationBox},
-                {"Quantity", quantity},
-                {"Dosage (e.g. 500mg)", dosage},
-                {"Frequency (e.g. Twice daily)", frequency},
-                {"Duration (e.g. 5 days)", duration},
-                {"Instructions (optional)", instructions}
-        };
-        for (int i = 0; i < rows.length; i++) {
-            g.gridy = i * 2; g.insets = new Insets(4, 0, 2, 0);
-            JLabel l = new JLabel((String) rows[i][0]);
-            l.setFont(UIKit.font(12, true)); l.setForeground(UIKit.SECONDARY_TEXT);
-            form.add(l, g);
-            g.gridy = i * 2 + 1; g.insets = new Insets(0, 0, 6, 0);
-            form.add((Component) rows[i][1], g);
-        }
+        if (!form("Add Medication",
+                new JLabel("Medication"), box,
+                new JLabel("Quantity"), qty,
+                new JLabel("Dosage"), dose,
+                new JLabel("Frequency"), frequency,
+                new JLabel("Duration"), duration,
+                new JLabel("Instructions"), instructions)) return;
 
-        if (!UIKit.showFormDialog(this, "Add Medication", "Add a medication item to this prescription.", form, "Add Medication")) {
+        Medication med = (Medication) box.getSelectedItem();
+        if (med == null) {
+            UIKit.showWarning(this, "Select a medication.");
             return;
         }
-        try {
-            Medication medication = (Medication) medicationBox.getSelectedItem();
-            if (medication == null) {
-                UIKit.showError(this, "Select a medication.");
-                return;
-            }
-            PrescriptionItem item = new PrescriptionItem(
-                    medication.getId(),
-                    Integer.parseInt(quantity.getText().trim()),
-                    dosage.getText().trim(),
-                    frequency.getText().trim(),
-                    duration.getText().trim(),
-                    instructions.getText().trim());
-            medicines.add(item);
-            medicineModel.addElement(item);
-        } catch (RuntimeException e) {
-            UIKit.showError(this, "Check the medication details. " + e.getMessage());
-        }
-    }
 
-    private JPanel createTestsTab() {
-        JPanel panel = UIKit.createCard(new BorderLayout(0, 12));
-
-        JPanel top = new JPanel(new BorderLayout());
-        top.setOpaque(false);
-        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        left.setOpaque(false);
-        JLabel heading = new JLabel("Ordered Lab Tests & Services");
-        UIKit.styleHeading(heading);
-        left.add(heading);
-        left.add(testsTotalLabel);
-
-        JButton addButton = new JButton("Add Test");
-        UIKit.stylePrimaryButton(addButton);
-        addButton.setIcon(UIKit.createGlyphIcon(UIKit.Glyph.PLUS, Color.WHITE, 14));
-        addButton.setIconTextGap(6);
-        JButton removeButton = new JButton("Remove Selected");
-        UIKit.styleSecondaryButton(removeButton);
-        JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        btns.setOpaque(false);
-        btns.add(removeButton);
-        btns.add(addButton);
-        top.add(left, BorderLayout.WEST);
-        top.add(btns, BorderLayout.EAST);
-
-        JList<InvoiceItem> list = new JList<>(testsModel);
-        UIKit.styleList(list);
-        list.setFixedCellHeight(42);
-        list.setCellRenderer((l, item, index, selected, focus) -> {
-            JPanel row = new JPanel(new BorderLayout(10, 0));
-            row.setOpaque(true);
-            row.setBackground(selected ? new Color(37, 99, 235, 165)
-                    : index % 2 == 0 ? UIKit.SURFACE_COLOR : new Color(0x1C2B42));
-            row.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(0x24344D)),
-                    new EmptyBorder(6, 14, 6, 14)));
-            JLabel desc = new JLabel(item.getDescription());
-            desc.setFont(UIKit.font(13, true));
-            desc.setForeground(selected ? Color.WHITE : UIKit.TEXT_COLOR);
-            JLabel price = new JLabel(item.amount().toPlainString());
-            price.setFont(UIKit.font(13, true));
-            price.setForeground(selected ? Color.WHITE : UIKit.ACCENT_COLOR);
-            row.add(desc, BorderLayout.CENTER);
-            row.add(price, BorderLayout.EAST);
-            return row;
-        });
-
-        addButton.addActionListener(e -> addTest());
-        removeButton.addActionListener(e -> {
-            int index = list.getSelectedIndex();
-            if (index >= 0) {
-                testCharges.remove(index);
-                testsModel.remove(index);
-                updateTestsTotal();
-            }
-        });
-
-        JScrollPane scroll = new JScrollPane(list);
-        UIKit.styleScrollPane(scroll);
-        panel.add(top, BorderLayout.NORTH);
-        panel.add(scroll, BorderLayout.CENTER);
-        return panel;
-    }
-
-    private void updateTestsTotal() {
-        BigDecimal total = testCharges.stream().map(InvoiceItem::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        testsTotalLabel.setText("Total: " + total.toPlainString());
+        medicines.addElement(new PrescriptionItem(
+                med.getId(), Integer.parseInt(qty.getText().trim()),
+                dose.getText().trim(), frequency.getText().trim(),
+                duration.getText().trim(), instructions.getText().trim()));
     }
 
     private void addTest() {
-        JTextField name = new JTextField(20);
-        JTextField price = new JTextField(12);
-        UIKit.styleTextField(name);
-        UIKit.styleTextField(price);
+        JTextField name = new JTextField();
+        JTextField price = new JTextField();
 
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setOpaque(false);
-        GridBagConstraints g = new GridBagConstraints();
-        g.fill = GridBagConstraints.HORIZONTAL;
-        g.weightx = 1;
-        g.gridx = 0;
+        if (!form("Add Test",
+                new JLabel("Test name"), name,
+                new JLabel("Price"), price)) return;
 
-        g.gridy = 0; g.insets = new Insets(4, 0, 2, 0);
-        JLabel l1 = new JLabel("Test or service name");
-        l1.setFont(UIKit.font(12, true)); l1.setForeground(UIKit.SECONDARY_TEXT);
-        form.add(l1, g);
-        g.gridy = 1; g.insets = new Insets(0, 0, 10, 0);
-        form.add(name, g);
+        tests.addElement(new InvoiceItem(
+                name.getText().trim(), 1,
+                new BigDecimal(price.getText().trim())));
+    }
 
-        g.gridy = 2; g.insets = new Insets(4, 0, 2, 0);
-        JLabel l2 = new JLabel("Price");
-        l2.setFont(UIKit.font(12, true)); l2.setForeground(UIKit.SECONDARY_TEXT);
-        form.add(l2, g);
-        g.gridy = 3; g.insets = new Insets(0, 0, 4, 0);
-        form.add(price, g);
-
-        if (!UIKit.showFormDialog(this, "Add Lab Test", "Order a lab test or billable procedure.", form, "Add Test")) {
-            return;
-        }
+    private void loadVisits() {
+        loading = true;
         try {
-            InvoiceItem item = new InvoiceItem(name.getText().trim(), 1, new BigDecimal(price.getText().trim()));
-            testCharges.add(item);
-            testsModel.addElement(item);
-            updateTestsTotal();
-        } catch (RuntimeException e) {
-            UIKit.showError(this, "Check the test details. " + e.getMessage());
-        }
-    }
+            visits.removeAllItems();
 
-    private void loadAppointments() {
-        appointmentBox.removeAllItems();
-        for (Appointment appointment : appointmentService.forDoctor(doctorId)) {
-            boolean validStatus = appointment.getStatus() == AppointmentStatus.CHECKED_IN
-                    || appointment.getStatus() == AppointmentStatus.IN_PROGRESS;
-            boolean today = appointment.getStartTime() != null
-                    && appointment.getStartTime().toLocalDate().equals(LocalDate.now());
-            if (validStatus && today) {
-                appointmentBox.addItem(appointment);
+            for (Appointment a : appointments.forDoctor(doctorId)) {
+                boolean active = a.getStatus() == AppointmentStatus.CHECKED_IN
+                        || a.getStatus() == AppointmentStatus.IN_PROGRESS;
+
+                if (active && a.getStartTime() != null
+                        && a.getStartTime().toLocalDate().equals(LocalDate.now())) {
+                    visits.addItem(a);
+                    if (Objects.equals(a.getId(), currentId)) {
+                        visits.setSelectedItem(a);
+                    }
+                }
             }
+        } finally {
+            loading = false;
         }
-        showPatientDetails();
+
+        showPatient();
     }
 
-    private void showPatientDetails() {
-        Appointment appointment = (Appointment) appointmentBox.getSelectedItem();
-        historyArea.setText("");
+    private void showPatient() {
+        Appointment a = (Appointment) visits.getSelectedItem();
+        String id = a == null ? null : a.getId();
 
-        if (appointment == null) {
-            patientNameLabel.setText("No patient selected");
-            patientMetaLabel.setText("No checked-in or in-progress appointments for today.");
-            allergySlot.removeAll();
-            allergySlot.revalidate();
-            allergySlot.repaint();
+        if (!Objects.equals(currentId, id)) {
+            clearForm();
+            currentId = id;
+        }
+
+        history.setText("");
+        if (a == null) {
+            patient.setText("No patient selected");
             return;
         }
 
-        Patient patient = patientService.findById(appointment.getPatientId());
-        if (patient == null) {
-            patientNameLabel.setText("Patient not found");
-            patientMetaLabel.setText("ID: " + appointment.getPatientId());
-            allergySlot.removeAll();
-            allergySlot.revalidate();
-            allergySlot.repaint();
+        Patient p = patients.findById(a.getPatientId());
+        if (p == null) {
+            patient.setText("Patient not found");
             return;
         }
 
-        patientNameLabel.setText(patient.getName());
-        patientMetaLabel.setText(patient.getId() + "  •  Age " + patient.getAge() + "  •  " + patient.getPhone());
-        boolean hasAllergy = patient.getAllergies() != null && !patient.getAllergies().isBlank();
-        Color ac = hasAllergy ? UIKit.ERROR_COLOR : UIKit.SUCCESS_COLOR;
-        allergySlot.removeAll();
-        allergySlot.add(UIKit.createBadge(hasAllergy ? "Allergies: " + patient.getAllergies() : "No allergies",
-                ac, UIKit.withAlpha(ac, 38)));
-        allergySlot.revalidate();
-        allergySlot.repaint();
+        patient.setText(p.getName() + " | Age: " + p.getAge()
+                + " | Allergies: " + p.getAllergies());
 
-        for (Consultation consultation : consultationService.history(patient.getId())) {
-            historyArea.append(
-                    "Date: " + consultation.getDate()
-                            + "\nDiagnosis: " + consultation.getDiagnosis()
-                            + "\nNotes: " + consultation.getNotes()
-                            + "\n────────────────────────────────────\n\n");
+        for (Consultation c : consultations.history(p.getId())) {
+            history.append(c.getDate() + "\n"
+                    + c.getDiagnosis() + "\n"
+                    + c.getNotes() + "\n\n");
         }
-        if (historyArea.getText().isBlank()) {
-            historyArea.setText("No previous consultations recorded for this patient.");
+
+        if (history.getText().isBlank()) {
+            history.setText("No previous consultations.");
         }
     }
 
-    private QueueEntry findQueueEntry(String appointmentId) {
-        for (QueueEntry entry : queueService.getAllEntries()) {
-            if (entry.getAppointmentId().equals(appointmentId)) return entry;
-        }
-        return null;
+    private QueueEntry findEntry(String appointmentId) {
+        return queue.getAllEntries().stream()
+                .filter(e -> Objects.equals(e.getAppointmentId(), appointmentId))
+                .findFirst().orElse(null);
     }
 
     private void startVisit() {
-        Appointment appointment = (Appointment) appointmentBox.getSelectedItem();
-        if (appointment == null) {
-            UIKit.showWarning(this, "Select an appointment first.");
-            return;
-        }
-        QueueEntry entry = findQueueEntry(appointment.getId());
+        Appointment a = (Appointment) visits.getSelectedItem();
+        if (a == null) return;
+
+        QueueEntry entry = findEntry(a.getId());
+
         if (entry == null || entry.getStatus() != QueueEntry.Status.CALLED) {
-            UIKit.showWarning(this, "Call the patient from the queue first.");
+            UIKit.showWarning(this, "Call the patient first.");
             return;
         }
-        try {
-            consultationService.start(appointment.getId());
-            QueueEntry updated = queueService.startConsultation(entry.getId());
-            if (updated == null) {
-                UIKit.showWarning(this, "Visit started, but the queue needs updating.");
-            }
-            loadAppointments();
-        } catch (RuntimeException e) {
-            UIKit.showError(this, e.getMessage());
+
+        consultations.start(a.getId());
+
+        if (queue.startConsultation(entry.getId()) == null) {
+            UIKit.showWarning(this, "Visit started. Queue update needed.");
         }
+
+        loadVisits();
     }
 
     private void completeVisit() {
-        Appointment appointment = (Appointment) appointmentBox.getSelectedItem();
-        if (appointment == null) {
-            UIKit.showWarning(this, "Select an appointment first.");
-            return;
-        }
-        if (appointment.getStatus() != AppointmentStatus.IN_PROGRESS) {
+        Appointment a = (Appointment) visits.getSelectedItem();
+        if (a == null) return;
+
+        QueueEntry entry = findEntry(a.getId());
+
+        if (a.getStatus() != AppointmentStatus.IN_PROGRESS
+                || entry == null
+                || entry.getStatus() != QueueEntry.Status.IN_PROGRESS) {
             UIKit.showWarning(this, "Start the visit first.");
             return;
         }
-        QueueEntry entry = findQueueEntry(appointment.getId());
-        if (entry == null || entry.getStatus() != QueueEntry.Status.IN_PROGRESS) {
-            UIKit.showWarning(this, "The queue entry is not in progress.");
-            return;
-        }
+
+        String id = UUID.randomUUID().toString();
+        List<InvoiceItem> charges = new ArrayList<>();
+        List<PrescriptionItem> meds = new ArrayList<>();
+
+        for (int i = 0; i < tests.size(); i++) charges.add(tests.get(i));
+        for (int i = 0; i < medicines.size(); i++) meds.add(medicines.get(i));
+
+        String testNames = charges.stream()
+                .map(InvoiceItem::getDescription)
+                .collect(Collectors.joining(", "));
+
+        Consultation c = new Consultation(
+                id, a.getPatientId(), a.getDoctorId(), a.getId(),
+                LocalDate.now().toString(),
+                symptoms.getText().trim(), vitals.getText().trim(),
+                diagnosis.getText().trim(), notes.getText().trim(), testNames);
+
+        Prescription rx = meds.isEmpty() ? null : new Prescription(
+                UUID.randomUUID().toString(), a.getPatientId(),
+                a.getDoctorId(), meds, LocalDate.now(), id);
+
+        consultations.completeVisit(c, rx,
+                new BigDecimal(fee.getText().trim()), charges);
+
+        clearForm();
+
         try {
-            String visitId = UUID.randomUUID().toString();
-            Consultation consultation = new Consultation(
-                    visitId,
-                    appointment.getPatientId(),
-                    appointment.getDoctorId(),
-                    appointment.getId(),
-                    LocalDate.now().toString(),
-                    symptomsArea.getText().trim(),
-                    vitalsArea.getText().trim(),
-                    diagnosisArea.getText().trim(),
-                    notesArea.getText().trim(),
-                    testCharges.toString());
-
-            Prescription prescription = null;
-            if (!medicines.isEmpty()) {
-                prescription = new Prescription(
-                        UUID.randomUUID().toString(),
-                        appointment.getPatientId(),
-                        appointment.getDoctorId(),
-                        medicines,
-                        LocalDate.now(),
-                        visitId);
+            if (queue.completeQueueEntry(entry.getId()) == null) {
+                UIKit.showWarning(this, "Visit saved. Queue update needed.");
             }
-            BigDecimal fee = new BigDecimal(feeField.getText().trim());
-            consultationService.completeVisit(consultation, prescription, fee, testCharges);
-
-            try {
-                if (queueService.completeQueueEntry(entry.getId()) == null) {
-                    UIKit.showWarning(this, "Visit saved. Please update the queue entry.");
-                }
-            } catch (RuntimeException e) {
-                UIKit.showWarning(this, "Visit saved. Queue update failed.");
-            }
-            clearForm();
-            loadAppointments();
-            UIKit.showSuccess(this, "Visit completed.");
-        } catch (NumberFormatException e) {
-            UIKit.showError(this, "Enter a valid consultation fee.");
-        } catch (RuntimeException e) {
-            UIKit.showError(this, e.getMessage());
+        } catch (RuntimeException ex) {
+            UIKit.showWarning(this, "Visit saved. Queue update failed.");
         }
+
+        loadVisits();
     }
 
     private void clearForm() {
-        symptomsArea.setText("");
-        vitalsArea.setText("");
-        diagnosisArea.setText("");
-        notesArea.setText("");
-        feeField.setText("");
+        for (JTextArea area : new JTextArea[]{symptoms, vitals, diagnosis, notes}) {
+            area.setText("");
+        }
+
+        fee.setText("");
         medicines.clear();
-        medicineModel.clear();
-        testCharges.clear();
-        testsModel.clear();
-        updateTestsTotal();
+        tests.clear();
     }
 }

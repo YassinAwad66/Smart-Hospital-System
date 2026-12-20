@@ -1,0 +1,2 @@
+id,username,password,role,doctorId,active
+U-ADMIN,admin,12345678,ADMIN,,true

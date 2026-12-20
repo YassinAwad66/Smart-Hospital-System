@@ -67,6 +67,9 @@ public class ConsultationService {
         if (consultation.getId() == null || consultation.getId().isBlank()) {
             throw new HospitalException("Consultation ID is required.");
         }
+        if (consultationRepository.findById(consultation.getId()) != null) {
+            throw new HospitalException("A consultation with this ID already exists.");
+        }
         // check consultation-diagnosis
         if (consultation.getDiagnosis() == null
                 || consultation.getDiagnosis().isBlank()) {
@@ -117,7 +120,7 @@ public class ConsultationService {
         }
 
         // Make sure the test charges list is present and has no empty items.
-        if (testCharges == null || testCharges.contains(null)) {
+        if (testCharges == null || testCharges.stream().anyMatch(Objects::isNull)) {
             throw new HospitalException(
                     "Test charges must be provided and cannot contain null items.");
         }
@@ -208,8 +211,8 @@ public class ConsultationService {
         }
 
         // The prescription must belong to the same patient and doctor.
-        if (!prescription.getPatientId().equals(consultation.getPatientId())
-                || !prescription.getDoctorId().equals(consultation.getDoctorId())) {
+        if (!Objects.equals(prescription.getPatientId(), consultation.getPatientId())
+                || !Objects.equals(prescription.getDoctorId(), consultation.getDoctorId())) {
             throw new HospitalException(
                     "Prescription details do not match the consultation.");
         }

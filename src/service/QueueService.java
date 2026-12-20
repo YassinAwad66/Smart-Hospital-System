@@ -176,6 +176,12 @@ public class QueueService {
         entry.incrementMissedCalls();
 
         if (entry.getMissedCalls() >= 2) {
+            Appointment appointment = appointmentRepository.findById(entry.getAppointmentId());
+            if (appointment == null || appointment.getStatus() != AppointmentStatus.CHECKED_IN) {
+                throw new IllegalStateException("The checked-in appointment could not be found.");
+            }
+            appointment.changeStatus(AppointmentStatus.NO_SHOW);
+            appointmentRepository.save(appointment);
             entry.setStatus(QueueEntry.Status.NO_SHOW);
         } else {
             entry.setStatus(QueueEntry.Status.WAITING);
@@ -195,6 +201,11 @@ public class QueueService {
             return null;
         }
 
+        Appointment appointment = appointmentRepository.findById(entry.getAppointmentId());
+        if (appointment == null || appointment.getStatus() != AppointmentStatus.IN_PROGRESS) {
+            return null;
+        }
+
         entry.setStatus(QueueEntry.Status.IN_PROGRESS);
 
         queueRepository.save(entry);
@@ -209,6 +220,11 @@ public class QueueService {
 
         if (entry == null ||
                 entry.getStatus() != QueueEntry.Status.IN_PROGRESS) {
+            return null;
+        }
+
+        Appointment appointment = appointmentRepository.findById(entry.getAppointmentId());
+        if (appointment == null || appointment.getStatus() != AppointmentStatus.COMPLETED) {
             return null;
         }
 

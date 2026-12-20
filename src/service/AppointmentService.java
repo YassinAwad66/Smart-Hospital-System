@@ -393,6 +393,6 @@ public class AppointmentService {
         notifyListeners();
     }
     public List<Doctor> getDoctors() {
-    return doctorRepository.findAll();
-}
+        return doctorRepository.findAll();
+    }
 }
