@@ -52,7 +52,6 @@ public class MainFrame extends JFrame {
         content.setBackground(UIKit.BACKGROUND_COLOR);
 
         // Sidebar branding header
-        sidebar.setPreferredSize(new Dimension(232, 0));
         JPanel brand = new JPanel(new BorderLayout(10, 0));
         brand.setOpaque(false);
         brand.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -85,14 +84,32 @@ public class MainFrame extends JFrame {
         addScreen("Dashboard", UIKit.Glyph.DASHBOARD, () -> new DashboardPanel(dashboard));
         addScreen("Users", UIKit.Glyph.USERS, () -> new UsersPanel(admin));
         addScreen("Doctors", UIKit.Glyph.DOCTORS, () -> new DoctorsPanel(admin));
-        addScreen("Patients", UIKit.Glyph.PATIENTS, () -> new PatientsPanel(patients, appointments));
-        addScreen("Appointments", UIKit.Glyph.APPOINTMENTS, () -> new AppointmentsPanel(appointments, patients));
-        addScreen("Queue", UIKit.Glyph.QUEUE, () -> new QueuePanel(queue, admin.getActiveDoctors()));
-        addScreen("Schedule", UIKit.Glyph.SCHEDULE, () -> schedule(appointments));
-        addScreen("Consultation", UIKit.Glyph.CONSULTATION, () -> new ConsultationPanel(consultations, appointments, patients,
-                pharmacy, queue, user.getDoctorId()));
-        addScreen("Pharmacy", UIKit.Glyph.PHARMACY, () -> new PharmacyPanel(pharmacy));
-        addScreen("Billing", UIKit.Glyph.BILLING, () -> new BillingPanel(billing));
+        if (user.getRole() == Role.ADMIN) {
+            addScreen("Patients", UIKit.Glyph.PATIENTS, () -> AdminReviewPanel.patients(patients));
+            addScreen("Appointments", UIKit.Glyph.APPOINTMENTS,
+                    () -> AdminReviewPanel.appointments("Appointments", admin.getDoctors(), appointments));
+            addScreen("Queue", UIKit.Glyph.QUEUE, () -> AdminReviewPanel.queue(queue));
+            addScreen("Schedule", UIKit.Glyph.SCHEDULE,
+                    () -> AdminReviewPanel.appointments("Doctor schedule", admin.getDoctors(), appointments));
+            addScreen("Consultation", UIKit.Glyph.CONSULTATION,
+                    () -> AdminReviewPanel.consultations(admin.getDoctors(), patients, consultations));
+            addScreen("Pharmacy", UIKit.Glyph.PHARMACY, () -> AdminReviewPanel.pharmacy(pharmacy));
+            addScreen("Billing", UIKit.Glyph.BILLING, () -> AdminReviewPanel.billing(billing));
+        } else {
+            addScreen("Patients", UIKit.Glyph.PATIENTS, () -> new PatientsPanel(patients, appointments));
+            addScreen("Appointments", UIKit.Glyph.APPOINTMENTS, () -> new AppointmentsPanel(appointments, patients));
+           addScreen("Queue", UIKit.Glyph.QUEUE,
+        () -> new QueuePanel(queue, admin.getActiveDoctors()
+                .stream()
+                .filter(d -> user.getRole() != Role.DOCTOR
+                        || d.getId().equals(user.getDoctorId()))
+                .toList()));
+            addScreen("Schedule", UIKit.Glyph.SCHEDULE, () -> schedule(appointments));
+            addScreen("Consultation", UIKit.Glyph.CONSULTATION, () -> new ConsultationPanel(
+                    consultations, appointments, patients, pharmacy, queue, user.getDoctorId()));
+            addScreen("Pharmacy", UIKit.Glyph.PHARMACY, () -> new PharmacyPanel(pharmacy));
+            addScreen("Billing", UIKit.Glyph.BILLING, () -> new BillingPanel(billing));
+        }
         addScreen("Reports", UIKit.Glyph.REPORTS, () -> new ReportsPanel(reports));
         addScreen("Activity", UIKit.Glyph.ACTIVITY, this::activity);
 
@@ -166,7 +183,12 @@ public class MainFrame extends JFrame {
         main.add(top, BorderLayout.NORTH);
         main.add(content, BorderLayout.CENTER);
 
-        add(sidebar, BorderLayout.WEST);
+        JScrollPane sidebarScroll = new JScrollPane(sidebar,
+                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        sidebarScroll.setBorder(null);
+        sidebarScroll.setPreferredSize(new Dimension(248, 0));
+        sidebarScroll.getVerticalScrollBar().setUnitIncrement(18);
+        add(sidebarScroll, BorderLayout.WEST);
         add(main, BorderLayout.CENTER);
 
         clockTimer = new Timer(15_000, e -> updateClock());
@@ -265,7 +287,8 @@ public class MainFrame extends JFrame {
         final JComponent[] panel = {null};
         Runnable open = () -> {
             try {
-                if (panel[0] == null || name.equals("Schedule") || name.equals("Activity")) {
+                if (panel[0] == null || panel[0] instanceof AdminReviewPanel
+                        || name.equals("Schedule") || name.equals("Activity")) {
                     if (panel[0] != null) content.remove(panel[0]);
                     panel[0] = factory.get();
                     content.add(panel[0], name);

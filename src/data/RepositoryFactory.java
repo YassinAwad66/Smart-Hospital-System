@@ -10,14 +10,28 @@ import model.*;
 public final class RepositoryFactory {
     private RepositoryFactory() {}
 
-        public static FileRepository<User> users(Path file) {
-        return new FileRepository<>(file,
-                List.of("id", "username", "password", "role", "doctorId", "active"),
-                u -> List.of(u.getId(), u.getUsername(), u.getPassword(), u.getRole().name(),
-                        blank(u.getDoctorId()), String.valueOf(u.isActive())),
-                v -> new User(v.get(0), v.get(1), v.get(2), Role.valueOf(v.get(3)),
-                        nullIfEmpty(v.get(4)), Boolean.parseBoolean(v.get(5))));
-    }
+      public static FileRepository<User> users(Path file) {
+    boolean[] migrated = {false};
+
+    FileRepository<User> repository = new FileRepository<>(file,
+        List.of("id", "username", "password", "role", "doctorId", "active"),
+        u -> List.of(u.getId(), u.getUsername(), u.getPasswordHash(),
+                u.getRole().name(), blank(u.getDoctorId()),
+                String.valueOf(u.isActive())),
+        v -> {
+            if (!User.isPasswordHash(v.get(2)))
+                migrated[0] = true;
+
+            return User.fromStoredPassword(v.get(0), v.get(1), v.get(2),
+                    Role.valueOf(v.get(3)), nullIfEmpty(v.get(4)),
+                    Boolean.parseBoolean(v.get(5)));
+        });
+
+    if (migrated[0] && !repository.findAll().isEmpty())
+        repository.save(repository.findAll().get(0));
+
+    return repository;
+}
 
         public static FileRepository<Patient> patients(Path file) {
         return new FileRepository<>(file,

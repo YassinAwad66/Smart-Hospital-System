@@ -209,6 +209,16 @@ public class ConsultationPanel extends JPanel {
     private void addMedicine() {
         JComboBox<Medication> box = new JComboBox<>();
         pharmacy.inventory().forEach(box::addItem);
+        UIKit.styleComboBox(box);
+        box.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value,
+                    int index, boolean selected, boolean focused) {
+                super.getListCellRendererComponent(list, value, index, selected, focused);
+                setText(value instanceof Medication medication ? medication.getName() : "");
+                return this;
+            }
+        });
 
         JTextField qty = new JTextField("1");
         JTextField dose = new JTextField();
