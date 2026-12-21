@@ -98,7 +98,12 @@ public class MainFrame extends JFrame {
         } else {
             addScreen("Patients", UIKit.Glyph.PATIENTS, () -> new PatientsPanel(patients, appointments));
             addScreen("Appointments", UIKit.Glyph.APPOINTMENTS, () -> new AppointmentsPanel(appointments, patients));
-            addScreen("Queue", UIKit.Glyph.QUEUE, () -> new QueuePanel(queue, admin.getActiveDoctors()));
+           addScreen("Queue", UIKit.Glyph.QUEUE,
+        () -> new QueuePanel(queue, admin.getActiveDoctors()
+                .stream()
+                .filter(d -> user.getRole() != Role.DOCTOR
+                        || d.getId().equals(user.getDoctorId()))
+                .toList()));
             addScreen("Schedule", UIKit.Glyph.SCHEDULE, () -> schedule(appointments));
             addScreen("Consultation", UIKit.Glyph.CONSULTATION, () -> new ConsultationPanel(
                     consultations, appointments, patients, pharmacy, queue, user.getDoctorId()));

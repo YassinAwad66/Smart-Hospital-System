@@ -24,15 +24,25 @@ public final class Validator {
                 ? null : field + " must contain letters only.";
     }
 
-    public static String phone(String value) {
-        return value != null && value.trim().matches("\\d{11}")
-                ? null : "Phone number must be exactly 11 digits.";
-    }
+ public static String phone(String value) {
+    if (value == null || value.isBlank())
+        return "Phone number is required.";
 
-    public static String password(String value) {
-        return value != null && value.length() >= 8
-                ? null : "Password must be at least 8 characters.";
-    }
+    String phone = value.trim();
+
+    if (!phone.matches("\\+?[0-9]{7,15}") || phone.matches("\\+?0+"))
+        return "Invalid phone number.";
+
+    return null;
+}
+
+   public static String password(String value) {
+    if (value == null || value.isBlank())
+        return "Password is required.";
+
+    return value.length() >= 8 ? null
+            : "Password must be at least 8 characters.";
+}
 
     /** Use on a text field before converting it to a number. */
     public static String number(String text, String field) {

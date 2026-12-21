@@ -114,15 +114,50 @@ public class AdminService {
         saveUser(copy);
     }
 
-    public void saveDoctor(Doctor doctor) {
-        requireAdmin();
-        if (doctor == null) throw new HospitalException("Doctor is required.");
-        String error = Validator.firstError(Validator.name(doctor.getName(), "Doctor name"), Validator.phone(doctor.getPhone()));
-        if (error != null) throw new HospitalException(error);
-        if (departments.findById(doctor.getDepartmentId()) == null)
-            throw new HospitalException("Department not found.");
-        doctors.save(new Doctor(doctor));
+   public void saveDoctor(Doctor doctor) {
+    requireAdmin();
+
+    if (doctor == null)
+        throw new HospitalException("Doctor is required.");
+
+    String error = Validator.firstError(
+            Validator.name(doctor.getName(), "Doctor name"),
+            Validator.phone(doctor.getPhone()));
+
+    if (error != null)
+        throw new HospitalException(error);
+
+    if (departments.findById(doctor.getDepartmentId()) == null)
+        throw new HospitalException("Department not found.");
+
+    for (Appointment a : doctorAppointments(doctor.getId())) {
+
+        if (a.getStatus() == AppointmentStatus.CANCELLED
+                || a.getStatus() == AppointmentStatus.NO_SHOW
+                || a.getStatus() == AppointmentStatus.COMPLETED)
+            continue;
+
+        if (!doctor.isActive())
+            throw new HospitalException(
+                    "Cannot deactivate a doctor with pending appointments.");
+
+        LocalDateTime start = a.getStartTime();
+
+        if (!start.isAfter(LocalDateTime.now()))
+            continue;
+
+        if (!doctor.getWorkingDays().contains(start.getDayOfWeek())
+                || start.toLocalTime().isBefore(doctor.getStartTime())
+                || a.getEndTime().isAfter(
+                        start.toLocalDate().atTime(doctor.getEndTime()))
+                || a.getDuration() != doctor.getSlotMinutes())
+
+            throw new HospitalException(
+                    "New schedule conflicts with existing appointments.");
     }
+
+    doctors.save(new Doctor(doctor));
+}
     public List<Appointment> doctorAppointments(String id) {
         requireAdmin();
         return appointments.get().stream().filter(a -> a.getDoctorId().equals(id)).toList();
