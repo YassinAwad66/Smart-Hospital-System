@@ -48,8 +48,7 @@ public class AppointmentService {
     }
 
     // Find available slots for a doctor on a selected date
-    public List<LocalDateTime> freeSlots(
-            String doctorId, LocalDate date) {
+    public List<LocalDateTime> freeSlots(String doctorId, LocalDate date) {
 
         Doctor doctor = getActiveDoctor(doctorId);
 
@@ -83,10 +82,7 @@ public class AppointmentService {
     }
 
     // Book a new appointment
-    public Appointment book(
-            String patientId,
-            String doctorId,
-            LocalDateTime startTime) {
+    public Appointment book(String patientId, String doctorId, LocalDateTime startTime) {
 
         Patient patient = patientRepository.findById(patientId);
 
@@ -107,9 +103,7 @@ public class AppointmentService {
                 doctor.getSlotMinutes(),
                 AppointmentStatus.BOOKED);
 
-        appointmentRepository.save(appointment);
-
-        notifyListeners();
+        saveAndNotify(appointment);
 
         return appointment;
     }
@@ -119,9 +113,7 @@ public class AppointmentService {
     }
 
     // Reschedule an existing appointment
-    public void reschedule(
-            String appointmentId,
-            LocalDateTime newStartTime) {
+    public void reschedule(String appointmentId, LocalDateTime newStartTime) {
 
         Appointment appointment = getAppointment(appointmentId);
 
@@ -130,16 +122,13 @@ public class AppointmentService {
                     "Only booked appointments can be rescheduled");
         }
 
-        Doctor doctor = getActiveDoctor(
-                appointment.getDoctorId());
+        Doctor doctor = getActiveDoctor(appointment.getDoctorId());
 
         validateSlot(doctor, newStartTime, appointmentId);
 
         appointment.setStartTime(newStartTime);
 
-        appointmentRepository.save(appointment);
-
-        notifyListeners();
+        saveAndNotify(appointment);
     }
 
     // Cancel an appointment
@@ -150,9 +139,7 @@ public class AppointmentService {
         appointment.changeStatus(
                 AppointmentStatus.CANCELLED);
 
-        appointmentRepository.save(appointment);
-
-        notifyListeners();
+        saveAndNotify(appointment);
     }
 
     public void markNoShow(String appointmentId) {
@@ -162,22 +149,7 @@ public class AppointmentService {
         appointment.changeStatus(
                 AppointmentStatus.NO_SHOW);
 
-        appointmentRepository.save(appointment);
-
-        notifyListeners();
-    }
-
-    // Check in a patient
-    public void checkIn(String appointmentId) {
-
-        Appointment appointment = getAppointment(appointmentId);
-
-        appointment.changeStatus(
-                AppointmentStatus.CHECKED_IN);
-
-        appointmentRepository.save(appointment);
-
-        notifyListeners();
+        saveAndNotify(appointment);
     }
 
     public List<Appointment> forPatient(String patientId) {
@@ -304,10 +276,7 @@ public class AppointmentService {
     }
 
     // Validate a selected appointment slot
-    private void validateSlot(
-            Doctor doctor,
-            LocalDateTime startTime,
-            String ignoredAppointmentId) {
+    private void validateSlot(Doctor doctor, LocalDateTime startTime, String ignoredAppointmentId) {
 
         if (startTime == null ||
                 !startTime.isAfter(LocalDateTime.now())) {
@@ -395,8 +364,7 @@ public class AppointmentService {
         }
 
         appointment.changeStatus(AppointmentStatus.IN_PROGRESS);
-        appointmentRepository.save(appointment);
-        notifyListeners();
+        saveAndNotify(appointment);
     }
 
     public void completeVisit(String appointmentId) {
@@ -408,10 +376,11 @@ public class AppointmentService {
         }
 
         appointment.changeStatus(AppointmentStatus.COMPLETED);
+        saveAndNotify(appointment);
+    }
+
+    private void saveAndNotify(Appointment appointment) {
         appointmentRepository.save(appointment);
         notifyListeners();
-    }
-    public List<Doctor> getDoctors() {
-        return doctorRepository.findAll();
     }
 }
