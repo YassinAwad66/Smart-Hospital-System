@@ -39,10 +39,10 @@ public class ConsultationPanel extends JPanel {
     private boolean loading;
 
     public ConsultationPanel(ConsultationService consultations,
-                             AppointmentService appointments,
-                             PatientService patients,
-                             PharmacyService pharmacy,
-                             QueueService queue, String doctorId) {
+            AppointmentService appointments,
+            PatientService patients,
+            PharmacyService pharmacy,
+            QueueService queue, String doctorId) {
 
         this.consultations = consultations;
         this.appointments = appointments;
@@ -72,7 +72,8 @@ public class ConsultationPanel extends JPanel {
         add(footer, BorderLayout.SOUTH);
 
         visits.addActionListener(e -> {
-            if (!loading) showPatient();
+            if (!loading)
+                showPatient();
         });
 
         loadVisits();
@@ -135,8 +136,8 @@ public class ConsultationPanel extends JPanel {
         JPanel panel = new JPanel(new GridLayout(2, 2, 10, 10));
         panel.setOpaque(false);
 
-        String[] titles = {"Symptoms", "Vitals", "Diagnosis", "Clinical Notes"};
-        JTextArea[] areas = {symptoms, vitals, diagnosis, notes};
+        String[] titles = { "Symptoms", "Vitals", "Diagnosis", "Clinical Notes" };
+        JTextArea[] areas = { symptoms, vitals, diagnosis, notes };
 
         for (int i = 0; i < areas.length; i++) {
             UIKit.styleTextArea(areas[i]);
@@ -186,7 +187,8 @@ public class ConsultationPanel extends JPanel {
         actions.add(button("Add", add));
         actions.add(button("Remove", () -> {
             int index = list.getSelectedIndex();
-            if (index >= 0) model.remove(index);
+            if (index >= 0)
+                model.remove(index);
         }));
 
         panel.add(new JScrollPane(list), BorderLayout.CENTER);
@@ -221,7 +223,8 @@ public class ConsultationPanel extends JPanel {
                 new JLabel("Dosage"), dose,
                 new JLabel("Frequency"), frequency,
                 new JLabel("Duration"), duration,
-                new JLabel("Instructions"), instructions)) return;
+                new JLabel("Instructions"), instructions))
+            return;
 
         Medication med = (Medication) box.getSelectedItem();
         if (med == null) {
@@ -241,7 +244,8 @@ public class ConsultationPanel extends JPanel {
 
         if (!form("Add Test",
                 new JLabel("Test name"), name,
-                new JLabel("Price"), price)) return;
+                new JLabel("Price"), price))
+            return;
 
         tests.addElement(new InvoiceItem(
                 name.getText().trim(), 1,
@@ -314,28 +318,64 @@ public class ConsultationPanel extends JPanel {
     }
 
     private void startVisit() {
-        Appointment a = (Appointment) visits.getSelectedItem();
-        if (a == null) return;
 
+        // Get the selected appointment
+        Appointment a = (Appointment) visits.getSelectedItem();
+
+        if (a == null) {
+            return;
+        }
+
+        // Find the queue entry for this appointment
         QueueEntry entry = findEntry(a.getId());
 
-        if (entry == null || entry.getStatus() != QueueEntry.Status.CALLED) {
+        // Make sure the patient has been called
+        if (entry == null
+                || entry.getStatus() != QueueEntry.Status.CALLED) {
+
             UIKit.showWarning(this, "Call the patient first.");
             return;
         }
 
-        consultations.start(a.getId());
+        // Check that the appointment is checked in
+        if (a.getStatus() != AppointmentStatus.CHECKED_IN) {
 
-        if (queue.startConsultation(entry.getId()) == null) {
-            UIKit.showWarning(this, "Visit started. Queue update needed.");
+            UIKit.showWarning(
+                    this,
+                    "Appointment must be checked in.");
+            return;
         }
 
+        try {
+
+            // Start the consultation
+            consultations.start(a.getId());
+
+            // Update the queue entry to IN_PROGRESS
+            if (queue.startConsultation(entry.getId()) == null) {
+
+                UIKit.showWarning(
+                        this,
+                        "Visit started. Queue update needed.");
+
+                loadVisits();
+                return;
+            }
+
+        } catch (RuntimeException ex) {
+
+            // Display any error that occurred
+            UIKit.showError(this, ex.getMessage());
+        }
+
+        // Refresh the visits list
         loadVisits();
     }
 
     private void completeVisit() {
         Appointment a = (Appointment) visits.getSelectedItem();
-        if (a == null) return;
+        if (a == null)
+            return;
 
         QueueEntry entry = findEntry(a.getId());
 
@@ -350,8 +390,10 @@ public class ConsultationPanel extends JPanel {
         List<InvoiceItem> charges = new ArrayList<>();
         List<PrescriptionItem> meds = new ArrayList<>();
 
-        for (int i = 0; i < tests.size(); i++) charges.add(tests.get(i));
-        for (int i = 0; i < medicines.size(); i++) meds.add(medicines.get(i));
+        for (int i = 0; i < tests.size(); i++)
+            charges.add(tests.get(i));
+        for (int i = 0; i < medicines.size(); i++)
+            meds.add(medicines.get(i));
 
         String testNames = charges.stream()
                 .map(InvoiceItem::getDescription)
@@ -363,9 +405,10 @@ public class ConsultationPanel extends JPanel {
                 symptoms.getText().trim(), vitals.getText().trim(),
                 diagnosis.getText().trim(), notes.getText().trim(), testNames);
 
-        Prescription rx = meds.isEmpty() ? null : new Prescription(
-                UUID.randomUUID().toString(), a.getPatientId(),
-                a.getDoctorId(), meds, LocalDate.now(), id);
+        Prescription rx = meds.isEmpty() ? null
+                : new Prescription(
+                        UUID.randomUUID().toString(), a.getPatientId(),
+                        a.getDoctorId(), meds, LocalDate.now(), id);
 
         consultations.completeVisit(c, rx,
                 new BigDecimal(fee.getText().trim()), charges);
@@ -384,7 +427,7 @@ public class ConsultationPanel extends JPanel {
     }
 
     private void clearForm() {
-        for (JTextArea area : new JTextArea[]{symptoms, vitals, diagnosis, notes}) {
+        for (JTextArea area : new JTextArea[] { symptoms, vitals, diagnosis, notes }) {
             area.setText("");
         }
 

@@ -12,7 +12,7 @@ import java.util.*;
 
 public class QueueService {
 
-    private  Repository<QueueEntry> queueRepository;
+    private Repository<QueueEntry> queueRepository;
     private List<DataListener> listeners = new ArrayList<>();
     private Repository<Appointment> appointmentRepository;
 
@@ -44,8 +44,7 @@ public class QueueService {
 
         String error = Validator.firstError(
                 Validator.required(appointmentId, "Appointment ID"),
-                priority == null ? "Priority is required." : null
-        );
+                priority == null ? "Priority is required." : null);
 
         if (error != null) {
             return null;
@@ -80,8 +79,7 @@ public class QueueService {
                 token,
                 appointmentId,
                 priority,
-                LocalDateTime.now()
-        );
+                LocalDateTime.now());
 
         appointment.changeStatus(AppointmentStatus.CHECKED_IN);
 
@@ -119,32 +117,36 @@ public class QueueService {
 
     public QueueEntry callNext(String doctorId) {
 
-        String error = Validator.required(doctorId, "Doctor ID");
-
-        if (error != null) {
+        if (doctorId == null || doctorId.isBlank()) {
             return null;
         }
 
-        List<QueueEntry> entries = queueRepository.findAll();
         QueueEntry nextPatient = null;
 
-        for (QueueEntry entry : entries) {
+        for (QueueEntry entry : queueRepository.findAll()) {
 
             if (entry.getStatus() != QueueEntry.Status.WAITING) {
                 continue;
             }
 
-            Appointment appointment =
-                    appointmentRepository.findById(entry.getAppointmentId());
-
-            if (appointment == null ||
-                    !appointment.getDoctorId().equals(doctorId)) {
+            if (!entry.getCheckInTime().toLocalDate()
+                    .equals(LocalDate.now())) {
                 continue;
             }
 
-            if (nextPatient == null ||
-                    entry.getPriority().compareTo(nextPatient.getPriority()) < 0 ||
-                    (entry.getPriority() == nextPatient.getPriority()
+            Appointment appointment = appointmentRepository
+                    .findById(entry.getAppointmentId());
+
+            if (appointment == null
+                    || appointment.getStatus() != AppointmentStatus.CHECKED_IN
+                    || !doctorId.equals(appointment.getDoctorId())) {
+                continue;
+            }
+
+            if (nextPatient == null
+                    || entry.getPriority()
+                            .compareTo(nextPatient.getPriority()) < 0
+                    || (entry.getPriority() == nextPatient.getPriority()
                             && entry.getQueueOrderTime().isBefore(
                                     nextPatient.getQueueOrderTime()))) {
 
