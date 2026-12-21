@@ -55,6 +55,15 @@ public class Prescription implements Identifiable, Serializable {
         return new Prescription(this, visitId);
     }
 
+    public static Prescription restore(String id, String patientId, String doctorId,
+                                       List<PrescriptionItem> items, LocalDate date,
+                                       String visitId, Status status, String rejectionReason) {
+        Prescription prescription = new Prescription(id, patientId, doctorId, items, date, visitId);
+        prescription.status = status;
+        prescription.rejectionReason = rejectionReason;
+        return prescription;
+    }
+
     /** Links a prescription created before visit IDs were stored. */
     public Prescription withVisitId(String visitId) {
         String id = requireText(visitId, "Visit ID");

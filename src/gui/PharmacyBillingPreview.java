@@ -1,6 +1,6 @@
 package gui;
 
-import data.FileRepository;
+import data.RepositoryFactory;
 import exceptions.HospitalException;
 import model.Invoice;
 import model.InvoiceItem;
@@ -156,10 +156,10 @@ public final class PharmacyBillingPreview {
 
     private static PreviewServices openServices(Path directory) {
         BillingService billing = new BillingService(
-                new FileRepository<Invoice>(directory.resolve("invoices.csv")));
+                RepositoryFactory.invoices(directory.resolve("invoices.csv")));
         PharmacyService pharmacy = new PharmacyService(
-                new FileRepository<Medication>(directory.resolve("stock.csv")),
-                new FileRepository<Prescription>(directory.resolve("prescriptions.csv")), billing);
+                RepositoryFactory.medications(directory.resolve("stock.csv")),
+                RepositoryFactory.prescriptions(directory.resolve("prescriptions.csv")), billing);
         return new PreviewServices(billing, pharmacy);
     }
 
@@ -225,3 +225,5 @@ public final class PharmacyBillingPreview {
         return new BigDecimal(value);
     }
 }
+
+

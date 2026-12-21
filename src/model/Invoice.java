@@ -47,6 +47,18 @@ public final class Invoice implements Identifiable, Serializable {
         return new Invoice(this);
     }
 
+    public static Invoice restore(String id, String patientId, List<InvoiceItem> items,
+                                  List<Payment> payments, DiscountPolicy discountPolicy,
+                                  String cancellationReason, LocalDate cancelledOn) {
+        Builder builder = new Builder(id, patientId).discount(discountPolicy);
+        items.forEach(builder::addItem);
+        Invoice invoice = builder.build();
+        invoice.payments.addAll(payments);
+        invoice.cancellationReason = cancellationReason;
+        invoice.cancelledOn = cancelledOn;
+        return invoice;
+    }
+
     @Override public String getId() { return id; }
     public String getPatientId() { return patientId; }
     public List<InvoiceItem> getItems() { return Collections.unmodifiableList(items); }

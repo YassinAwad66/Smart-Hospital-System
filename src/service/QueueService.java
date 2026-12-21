@@ -71,7 +71,7 @@ public class QueueService {
             }
         }
 
-        String id = UUID.randomUUID().toString();
+        String id = IdGenerator.next("Q", queueRepository.findAll());
         String token = generateToken();
 
         QueueEntry entry = new QueueEntry(

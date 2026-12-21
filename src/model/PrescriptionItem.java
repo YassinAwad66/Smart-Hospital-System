@@ -26,6 +26,16 @@ public final class PrescriptionItem implements Serializable {
         this.dispensed = 0;
     }
 
+    public static PrescriptionItem restore(String medicationId, int quantity, int dispensed,
+                                           String dosage, String frequency, String duration,
+                                           String instructions) {
+        PrescriptionItem item = new PrescriptionItem(medicationId, quantity, dosage,
+                frequency, duration, instructions);
+        if (dispensed < 0 || dispensed > quantity)
+            throw new IllegalArgumentException("Dispensed quantity is outside the prescription quantity.");
+        return new PrescriptionItem(item, dispensed);
+    }
+
     private PrescriptionItem(PrescriptionItem item, int dispensed) {
         this.medicationId = item.medicationId;
         this.quantity = item.quantity;
