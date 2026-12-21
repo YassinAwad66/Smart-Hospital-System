@@ -204,7 +204,7 @@ public class ConsultationService {
 
             // The visit failed, but the earlier saves were undone.
             throw new HospitalException(
-                    "Visit completion failed. Earlier saved data was restored.",
+                    "Visit completion failed. " + failure.getMessage(),
                     failure);
         }
     }
@@ -250,7 +250,8 @@ public class ConsultationService {
             // Keep the rollback error so it isn't lost.
             failure.addSuppressed(rollbackError);
             return true;
-        }    
+        }
+
     }
-    
+
 }

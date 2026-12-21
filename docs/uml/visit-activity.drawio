@@ -1,0 +1,107 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram name="Visit activity">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1100" pageHeight="1550">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="2" value="Visit activity" vertex="1" parent="1" style="text;html=1;align=left;fontSize=24;fontStyle=1;fontColor=#173047;">
+          <mxGeometry as="geometry" x="30" y="15" width="1400" height="35" />
+        </mxCell>
+        <mxCell id="3" value="Supporting activity diagram • Start and complete a consultation" vertex="1" parent="1" style="text;html=1;align=left;fontSize=13;fontColor=#496378;">
+          <mxGeometry as="geometry" x="30" y="50" width="1400" height="25" />
+        </mxCell>
+        <mxCell id="4" value="" vertex="1" parent="1" style="ellipse;fillColor=#173047;strokeColor=#173047;">
+          <mxGeometry as="geometry" x="530" y="95" width="22" height="22" />
+        </mxCell>
+        <mxCell id="5" value="Select appointment" vertex="1" parent="1" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#eaf3f8;strokeColor=#237394;fontSize=14;">
+          <mxGeometry as="geometry" x="390" y="140" width="300" height="55" />
+        </mxCell>
+        <mxCell id="6" value="Queue status CALLED and appointment CHECKED_IN?" vertex="1" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff4dc;strokeColor=#b78126;fontSize=13;">
+          <mxGeometry as="geometry" x="410" y="220" width="260" height="90" />
+        </mxCell>
+        <mxCell id="7" value="Start visit" vertex="1" parent="1" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#eaf3f8;strokeColor=#237394;fontSize=14;">
+          <mxGeometry as="geometry" x="390" y="345" width="300" height="55" />
+        </mxCell>
+        <mxCell id="8" value="Set appointment and queue IN_PROGRESS" vertex="1" parent="1" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#eaf3f8;strokeColor=#237394;fontSize=14;">
+          <mxGeometry as="geometry" x="390" y="430" width="300" height="65" />
+        </mxCell>
+        <mxCell id="9" value="Enter diagnosis, notes, optional prescription and tests, fee" vertex="1" parent="1" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#eaf3f8;strokeColor=#237394;fontSize=14;">
+          <mxGeometry as="geometry" x="390" y="525" width="300" height="65" />
+        </mxCell>
+        <mxCell id="10" value="Valid visit details?" vertex="1" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff4dc;strokeColor=#b78126;fontSize=13;">
+          <mxGeometry as="geometry" x="410" y="625" width="260" height="85" />
+        </mxCell>
+        <mxCell id="11" value="Save consultation" vertex="1" parent="1" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#eaf3f8;strokeColor=#237394;fontSize=14;">
+          <mxGeometry as="geometry" x="390" y="750" width="300" height="60" />
+        </mxCell>
+        <mxCell id="12" value="Submit prescription if present" vertex="1" parent="1" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#eaf3f8;strokeColor=#237394;fontSize=14;">
+          <mxGeometry as="geometry" x="390" y="840" width="300" height="60" />
+        </mxCell>
+        <mxCell id="13" value="Create invoice" vertex="1" parent="1" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#eaf3f8;strokeColor=#237394;fontSize=14;">
+          <mxGeometry as="geometry" x="390" y="930" width="300" height="60" />
+        </mxCell>
+        <mxCell id="14" value="Complete appointment" vertex="1" parent="1" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#eaf3f8;strokeColor=#237394;fontSize=14;">
+          <mxGeometry as="geometry" x="390" y="1020" width="300" height="60" />
+        </mxCell>
+        <mxCell id="15" value="Complete queue entry" vertex="1" parent="1" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#eaf3f8;strokeColor=#237394;fontSize=14;">
+          <mxGeometry as="geometry" x="390" y="1110" width="300" height="60" />
+        </mxCell>
+        <mxCell id="16" value="" vertex="1" parent="1" style="ellipse;fillColor=#173047;strokeColor=#173047;">
+          <mxGeometry as="geometry" x="530" y="1210" width="22" height="22" />
+        </mxCell>
+        <mxCell id="17" value="" edge="1" parent="1" source="4" target="5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#237394;fontSize=12;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="18" value="" edge="1" parent="1" source="5" target="6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#237394;fontSize=12;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="19" value="yes" edge="1" parent="1" source="6" target="7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#237394;fontSize=12;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="20" value="" edge="1" parent="1" source="7" target="8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#237394;fontSize=12;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="21" value="" edge="1" parent="1" source="8" target="9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#237394;fontSize=12;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="22" value="" edge="1" parent="1" source="9" target="10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#237394;fontSize=12;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="23" value="yes" edge="1" parent="1" source="10" target="11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#237394;fontSize=12;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="24" value="" edge="1" parent="1" source="11" target="12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#237394;fontSize=12;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="25" value="" edge="1" parent="1" source="12" target="13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#237394;fontSize=12;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="26" value="" edge="1" parent="1" source="13" target="14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#237394;fontSize=12;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="27" value="" edge="1" parent="1" source="14" target="15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#237394;fontSize=12;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="28" value="" edge="1" parent="1" source="15" target="16" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#237394;fontSize=12;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="29" value="Show warning; do not start" vertex="1" parent="1" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#eaf3f8;strokeColor=#237394;fontSize=14;">
+          <mxGeometry as="geometry" x="760" y="235" width="270" height="65" />
+        </mxCell>
+        <mxCell id="30" value="no" edge="1" parent="1" source="6" target="29" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#237394;fontSize=12;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="31" value="Show validation error" vertex="1" parent="1" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#eaf3f8;strokeColor=#237394;fontSize=14;">
+          <mxGeometry as="geometry" x="760" y="635" width="270" height="65" />
+        </mxCell>
+        <mxCell id="32" value="no" edge="1" parent="1" source="10" target="31" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#237394;fontSize=12;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="33" value="If saving fails, the service attempts to undo successful saves in reverse order. A queue update failure after completion is reported separately." vertex="1" parent="1" style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff4dc;strokeColor=#b78126;fontSize=14;">
+          <mxGeometry as="geometry" x="40" y="1280" width="950" height="80" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
