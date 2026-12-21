@@ -9,27 +9,27 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.util.List;
+import java.time.LocalDate;
 
 public class QueuePanel extends JPanel {
 
     private final QueueService queueService;
     private final JComboBox<Doctor> doctors = new JComboBox<>();
     private final DefaultTableModel model = new DefaultTableModel(
-            new String[]{"ID", "Token", "Appointment", "Priority", "Status", "Wait"}, 0) {
+            new String[] { "ID", "Token", "Appointment", "Priority", "Status", "Wait" }, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;
         }
     };
 
-    private final javax.swing.Timer refreshTimer =
-        new javax.swing.Timer(60000, e -> {
+    private final javax.swing.Timer refreshTimer = new javax.swing.Timer(60000, e -> {
 
-            // Refresh only when the panel is visible
-            if (isShowing()) {
-                refresh();
-            }
-        });
+        // Refresh only when the panel is visible
+        if (isShowing()) {
+            refresh();
+        }
+    });
 
     private final JTable table = new JTable(model);
     private final JLabel waiting = new JLabel();
@@ -65,8 +65,7 @@ public class QueuePanel extends JPanel {
         footer.add(button("No Response", this::noResponse));
         add(footer, BorderLayout.SOUTH);
 
-        queueService.addListener(() ->
-                SwingUtilities.invokeLater(this::refresh));
+        queueService.addListener(() -> SwingUtilities.invokeLater(this::refresh));
 
         refresh();
     }
@@ -81,7 +80,11 @@ public class QueuePanel extends JPanel {
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
         top.add(title, BorderLayout.WEST);
-        top.add(doctors, BorderLayout.EAST);
+        JPanel doctorPicker = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        doctorPicker.setOpaque(false);
+        doctorPicker.add(new JLabel("Doctor"));
+        doctorPicker.add(doctors);
+        top.add(doctorPicker, BorderLayout.EAST);
 
         JPanel stats = new JPanel(new GridLayout(1, 4, 10, 0));
         stats.setOpaque(false);
@@ -116,93 +119,94 @@ public class QueuePanel extends JPanel {
 
     private void refresh() {
 
-    // Preserve the selected queue entry
-    String selectedId = null;
-    int selectedRow = table.getSelectedRow();
+        // Preserve the selected queue entry
+        String selectedId = null;
+        int selectedRow = table.getSelectedRow();
 
-    if (selectedRow >= 0) {
-        selectedId = (String) model.getValueAt(
-                table.convertRowIndexToModel(selectedRow), 0);
-    }
-
-    model.setRowCount(0);
-
-    List<QueueEntry> entries = queueService.getAllEntries();
-
-    java.time.LocalDate today = java.time.LocalDate.now();
-
-    long totalWait = 0;
-
-    int waitingCount = 0;
-    int calledCount = 0;
-    int progressCount = 0;
-
-    for (QueueEntry entry : entries) {
-
-        // Show today's entries only
-        if (entry.getCheckInTime() == null
-                || !entry.getCheckInTime().toLocalDate().equals(today)) {
-            continue;
+        if (selectedRow >= 0) {
+            selectedId = (String) model.getValueAt(
+                    table.convertRowIndexToModel(selectedRow), 0);
         }
 
-        long waitMinutes = entry.getWaitingTimeInMinutes();
+        model.setRowCount(0);
 
-        model.addRow(new Object[]{
-                entry.getId(),
-                entry.getToken(),
-                entry.getAppointmentId(),
-                entry.getPriority(),
-                entry.getStatus(),
-                waitMinutes
-        });
+        List<QueueEntry> entries = queueService.getAllEntries();
 
-        // Calculate today's queue statistics
-        switch (entry.getStatus()) {
+        LocalDate today = LocalDate.now();
 
-            case WAITING:
-                waitingCount++;
-                totalWait += waitMinutes;
-                break;
+        long totalWait = 0;
 
-            case CALLED:
-                calledCount++;
-                break;
+        int waitingCount = 0;
+        int calledCount = 0;
+        int progressCount = 0;
 
-            case IN_PROGRESS:
-                progressCount++;
-                break;
+        for (QueueEntry entry : entries) {
 
-            default:
-                break;
+            // Show today's entries only
+            if (entry.getCheckInTime() == null
+                    || !entry.getCheckInTime().toLocalDate().equals(today)) {
+                continue;
+            }
+
+            long waitMinutes = entry.getWaitingTimeInMinutes();
+
+            model.addRow(new Object[] {
+                    entry.getId(),
+                    entry.getToken(),
+                    entry.getAppointmentId(),
+                    entry.getPriority(),
+                    entry.getStatus(),
+                    waitMinutes
+            });
+
+            // Calculate today's queue statistics
+            switch (entry.getStatus()) {
+
+                case WAITING:
+                    waitingCount++;
+                    totalWait += waitMinutes;
+                    break;
+
+                case CALLED:
+                    calledCount++;
+                    break;
+
+                case IN_PROGRESS:
+                    progressCount++;
+                    break;
+
+                default:
+                    break;
+            }
         }
-    }
 
-    waiting.setText(String.valueOf(waitingCount));
-    called.setText(String.valueOf(calledCount));
-    progress.setText(String.valueOf(progressCount));
+        waiting.setText(String.valueOf(waitingCount));
+        called.setText(String.valueOf(calledCount));
+        progress.setText(String.valueOf(progressCount));
 
-    average.setText(
-            (waitingCount == 0 ? 0 : totalWait / waitingCount)
-                    + " min");
+        average.setText(
+                (waitingCount == 0 ? 0 : totalWait / waitingCount)
+                        + " min");
 
-    // Restore the selected row after refreshing
-    if (selectedId != null) {
+        // Restore the selected row after refreshing
+        if (selectedId != null) {
 
-        for (int i = 0; i < model.getRowCount(); i++) {
+            for (int i = 0; i < model.getRowCount(); i++) {
 
-            if (selectedId.equals(model.getValueAt(i, 0))) {
+                if (selectedId.equals(model.getValueAt(i, 0))) {
 
-                int viewRow = table.convertRowIndexToView(i);
+                    int viewRow = table.convertRowIndexToView(i);
 
-                if (viewRow >= 0) {
-                    table.setRowSelectionInterval(viewRow, viewRow);
+                    if (viewRow >= 0) {
+                        table.setRowSelectionInterval(viewRow, viewRow);
+                    }
+
+                    break;
                 }
-
-                break;
             }
         }
     }
-}
+
     private String selectedId() {
         int row = table.getSelectedRow();
 
@@ -217,38 +221,52 @@ public class QueuePanel extends JPanel {
 
     private void checkIn() {
         JTextField id = new JTextField(18);
-        JComboBox<QueueEntry.Priority> priority =
-                new JComboBox<>(QueueEntry.Priority.values());
+
+        JComboBox<QueueEntry.Priority> priority = new JComboBox<>(QueueEntry.Priority.values());
 
         JPanel form = new JPanel(new GridLayout(0, 1, 5, 5));
+
+        priority.setSelectedItem(QueueEntry.Priority.NORMAL);
+
         form.add(new JLabel("Appointment ID"));
         form.add(id);
         form.add(new JLabel("Priority"));
         form.add(priority);
 
         if (!UIKit.showFormDialog(this, "Check In",
-                "Enter appointment details.", form, "Check In")) return;
+                "Enter appointment details.", form, "Check In")) {
+            return;
+        }
 
-        QueueEntry entry = queueService.checkIn(
-                id.getText().trim(),
-                (QueueEntry.Priority) priority.getSelectedItem());
+        try {
+            QueueEntry entry = queueService.checkIn(
+                    id.getText().trim(),
+                    (QueueEntry.Priority) priority.getSelectedItem());
 
-        if (entry == null) {
-            UIKit.showWarning(this, "Check-in failed. Check ID, date and status.");
-        } else {
+            if (entry == null) {
+                UIKit.showWarning(this, "Check-in failed.");
+                return;
+            }
+
             UIKit.showSuccess(this, "Token: " + entry.getToken());
+
+        } catch (RuntimeException ex) {
+            UIKit.showWarning(this, ex.getMessage());
         }
     }
 
     private void setPriority() {
         String id = selectedId();
-        if (id == null) return;
+        if (id == null)
+            return;
 
-        JComboBox<QueueEntry.Priority> box =
-                new JComboBox<>(QueueEntry.Priority.values());
+        JComboBox<QueueEntry.Priority> box = new JComboBox<>(QueueEntry.Priority.values());
+        int row = table.convertRowIndexToModel(table.getSelectedRow());
+        box.setSelectedItem(model.getValueAt(row, 3));
 
         if (!UIKit.showFormDialog(this, "Set Priority",
-                "Select a priority.", box, "Save")) return;
+                "Select a priority.", box, "Save"))
+            return;
 
         if (!queueService.updatePriority(id,
                 (QueueEntry.Priority) box.getSelectedItem())) {
@@ -275,10 +293,10 @@ public class QueuePanel extends JPanel {
 
     private void noResponse() {
         String id = selectedId();
-        if (id == null) return;
+        if (id == null)
+            return;
 
         queueService.noResponse(id);
-        refresh();
 
         QueueEntry updated = queueService.getAllEntries().stream()
                 .filter(entry -> id.equals(entry.getId()))
@@ -290,21 +308,22 @@ public class QueuePanel extends JPanel {
             UIKit.showSuccess(this, "First missed call recorded. Patient returned to waiting.");
         }
     }
+
     @Override
-public void addNotify() {
+    public void addNotify() {
 
-    super.addNotify();
+        super.addNotify();
 
-    // Start automatic refresh
-    refreshTimer.start();
-}
+        // Start automatic refresh
+        refreshTimer.start();
+    }
 
-@Override
-public void removeNotify() {
+    @Override
+    public void removeNotify() {
 
-    // Stop automatic refresh
-    refreshTimer.stop();
+        // Stop automatic refresh
+        refreshTimer.stop();
 
-    super.removeNotify();
-}
+        super.removeNotify();
+    }
 }

@@ -42,54 +42,51 @@ public class QueueService {
 
     public QueueEntry checkIn(String appointmentId, QueueEntry.Priority priority) {
 
-        String error = Validator.firstError(
-                Validator.required(appointmentId, "Appointment ID"),
-                priority == null ? "Priority is required." : null);
-
-        if (error != null) {
-            return null;
-        }
-
-        Appointment appointment = appointmentRepository.findById(appointmentId);
-
-        if (appointment == null) {
-            return null;
-        }
-
-        if (appointment.getStatus() != AppointmentStatus.BOOKED) {
-            return null;
-        }
-
-        if (appointment.getStartTime() == null ||
-                !appointment.getStartTime().toLocalDate().equals(LocalDate.now())) {
-            return null;
-        }
-
-        for (QueueEntry existingEntry : queueRepository.findAll()) {
-            if (existingEntry.getAppointmentId().equals(appointmentId)) {
-                return null;
-            }
-        }
-
-        String id = IdGenerator.next("Q", queueRepository.findAll());
-        String token = generateToken();
-
-        QueueEntry entry = new QueueEntry(
-                id,
-                token,
-                appointmentId,
-                priority,
-                LocalDateTime.now());
-
-        appointment.changeStatus(AppointmentStatus.CHECKED_IN);
-
-        appointmentRepository.save(appointment);
-        queueRepository.save(entry);
-
-        notifyListeners();
-
-        return entry;
+    if (appointmentId == null || appointmentId.trim().isEmpty()) {
+        throw new IllegalArgumentException("Enter an Appointment ID.");
     }
+
+    if (priority == null) {
+        throw new IllegalArgumentException("Select a priority.");
+    }
+
+    appointmentId = appointmentId.trim();
+
+    Appointment appointment = appointmentRepository.findById(appointmentId);
+
+    if (appointment == null) {
+        throw new IllegalArgumentException("Appointment not found.");
+    }
+
+    // Prevent duplicate check-in
+    for (QueueEntry entry : queueRepository.findAll()) {
+        if (appointmentId.equals(entry.getAppointmentId())) {
+            throw new IllegalStateException("Patient is already in the queue.");
+        }
+    }
+
+    if (appointment.getStatus() != AppointmentStatus.BOOKED) {
+        throw new IllegalStateException("Appointment must be BOOKED.");
+    }
+
+    if (appointment.getStartTime() == null ||
+            !appointment.getStartTime().toLocalDate().equals(LocalDate.now())) {
+        throw new IllegalStateException("Appointment must be scheduled for today.");
+    }
+
+    String id = IdGenerator.next("Q", queueRepository.findAll());
+    String token = generateToken();
+
+    QueueEntry entry = new QueueEntry(
+            id, token, appointmentId, priority, LocalDateTime.now());
+
+    appointment.changeStatus(AppointmentStatus.CHECKED_IN);
+    appointmentRepository.save(appointment);
+    queueRepository.save(entry);
+
+    notifyListeners();
+    return entry;
+}
 
     private String generateToken() {
 
