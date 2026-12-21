@@ -1,7 +1,11 @@
 package gui;
 
+import model.Appointment;
 import model.Doctor;
+import model.Patient;
 import model.QueueEntry;
+import service.AppointmentService;
+import service.PatientService;
 import service.QueueService;
 
 import javax.swing.*;
@@ -14,6 +18,8 @@ import java.time.LocalDate;
 public class QueuePanel extends JPanel {
 
     private final QueueService queueService;
+    private final AppointmentService appointments;
+    private final PatientService patients;
     private final JComboBox<Doctor> doctors = new JComboBox<>();
     private final DefaultTableModel model = new DefaultTableModel(
             new String[] { "ID", "Token", "Appointment", "Priority", "Status", "Wait" }, 0) {
@@ -37,8 +43,11 @@ public class QueuePanel extends JPanel {
     private final JLabel progress = new JLabel();
     private final JLabel average = new JLabel();
 
-    public QueuePanel(QueueService queueService, List<Doctor> doctorList) {
+    public QueuePanel(QueueService queueService, AppointmentService appointments,
+                      PatientService patients, List<Doctor> doctorList) {
         this.queueService = queueService;
+        this.appointments = appointments;
+        this.patients = patients;
 
         setLayout(new BorderLayout(10, 14));
         setBorder(new EmptyBorder(20, 22, 20, 22));
@@ -82,7 +91,9 @@ public class QueuePanel extends JPanel {
         top.add(title, BorderLayout.WEST);
         JPanel doctorPicker = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         doctorPicker.setOpaque(false);
-        doctorPicker.add(new JLabel("Doctor"));
+        JLabel doctorLabel = new JLabel("Doctor");
+        doctorLabel.setForeground(UIKit.TEXT_COLOR);
+        doctorPicker.add(doctorLabel);
         doctorPicker.add(doctors);
         top.add(doctorPicker, BorderLayout.EAST);
 
@@ -220,17 +231,35 @@ public class QueuePanel extends JPanel {
     }
 
     private void checkIn() {
-        JTextField id = new JTextField(18);
-
+        JComboBox<AppointmentChoice> appointmentChoices = new JComboBox<>();
+        for (Appointment appointment : appointments.bookedToday()) {
+            Patient patient = patients.findById(appointment.getPatientId());
+            if (patient != null) {
+                appointmentChoices.addItem(new AppointmentChoice(appointment, patient.getName()));
+            }
+        }
+        if (appointmentChoices.getItemCount() == 0) {
+            UIKit.showWarning(this, "No booked appointments for today.");
+            return;
+        }
         JComboBox<QueueEntry.Priority> priority = new JComboBox<>(QueueEntry.Priority.values());
-
-        JPanel form = new JPanel(new GridLayout(0, 1, 5, 5));
+        JPanel form = new JPanel(new GridLayout(0, 1, 8, 8));
+        form.setOpaque(false);
 
         priority.setSelectedItem(QueueEntry.Priority.NORMAL);
+        UIKit.styleComboBox(appointmentChoices);
+        UIKit.styleComboBox(priority);
 
-        form.add(new JLabel("Appointment ID"));
-        form.add(id);
-        form.add(new JLabel("Priority"));
+        JLabel patientLabel = new JLabel("Patient");
+        JLabel priorityLabel = new JLabel("Priority");
+        UIKit.styleLabel(patientLabel);
+        UIKit.styleLabel(priorityLabel);
+        patientLabel.setForeground(Color.WHITE);
+        priorityLabel.setForeground(Color.WHITE);
+
+        form.add(patientLabel);
+        form.add(appointmentChoices);
+        form.add(priorityLabel);
         form.add(priority);
 
         if (!UIKit.showFormDialog(this, "Check In",
@@ -239,8 +268,10 @@ public class QueuePanel extends JPanel {
         }
 
         try {
+            AppointmentChoice choice =
+                    (AppointmentChoice) appointmentChoices.getSelectedItem();
             QueueEntry entry = queueService.checkIn(
-                    id.getText().trim(),
+                    choice.appointment().getId(),
                     (QueueEntry.Priority) priority.getSelectedItem());
 
             if (entry == null) {
@@ -252,6 +283,13 @@ public class QueuePanel extends JPanel {
 
         } catch (RuntimeException ex) {
             UIKit.showWarning(this, ex.getMessage());
+        }
+    }
+
+    private static record AppointmentChoice(Appointment appointment, String patientName) {
+        @Override
+        public String toString() {
+            return patientName + " - " + appointment.getStartTime().toLocalTime();
         }
     }
 

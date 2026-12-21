@@ -99,7 +99,7 @@ public class MainFrame extends JFrame {
             addScreen("Patients", UIKit.Glyph.PATIENTS, () -> new PatientsPanel(patients, appointments));
             addScreen("Appointments", UIKit.Glyph.APPOINTMENTS, () -> new AppointmentsPanel(appointments, patients));
            addScreen("Queue", UIKit.Glyph.QUEUE,
-        () -> new QueuePanel(queue, admin.getActiveDoctors()
+        () -> new QueuePanel(queue, appointments, patients, admin.getActiveDoctors()
                 .stream()
                 .filter(d -> user.getRole() != Role.DOCTOR
                         || d.getId().equals(user.getDoctorId()))
