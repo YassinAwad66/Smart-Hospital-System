@@ -1,0 +1,2 @@
+id,patientId,doctorId,visitId,date,status,rejectionReason,items
+RX001,P003,D003,C001,2026-12-22,DISPENSED,,MED002|3|3|Not applicable - demo|Not applicable - demo|Not applicable - demo|Not applicable - demo;MED004|5|5|Not applicable - demo|Not applicable - demo|Not applicable - demo|Not applicable - demo

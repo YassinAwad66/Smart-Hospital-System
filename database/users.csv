@@ -5,3 +5,6 @@ U003,dr.mohamed,pbkdf2$5np6mW32sVte+GvYRZZ1Nw==$Yx/ZCXnFIJXiG3phrsjqtVWP6jd/HJOn
 U004,awad,pbkdf2$dYg7v59P6dI2RkXJy5CnyQ==$Xpt+qxKwFS7yMECT4SG0Xo7T2/fQTJi8o8vmU+65Res=,ADMIN,,true
 U005,ahmed,pbkdf2$oszlYstawc2N+IwZgTihVg==$Kp9PEG/CHeyVVwYxS0jHiwiBt33aStO6EjN5YtljilY=,RECEPTIONIST,,true
 U006,ali,pbkdf2$RxKHcMtTXfbSLR7CDbFTqA==$gy6tvdeh6Efm6zacWYjfOKIBFFbaV3jTD/dRia/ACo8=,RECEPTIONIST,,true
+U007,Dr.Ahmed,pbkdf2$hk0YOGuOS/K5HpboYfLl6w==$F0ehFYLuOS1z/VcCGtqEgJCdGdsnPpRKQInwM/0qHyg=,DOCTOR,D003,true
+U008,Alaa,pbkdf2$dPDFJo4WxJRwxoTMUWhGqg==$isGm9GV1BLFOP0G52yEhSDNne0A9ef1sivfK5AqTx1I=,PHARMACIST,,true
+U009,Mona,pbkdf2$+AuOOovBGnVsJcbvDa71QQ==$w5PYo2TsnzWbdnlyKr02BRNLO9tf6v/niK1nKWBdDms=,ACCOUNTANT,,true

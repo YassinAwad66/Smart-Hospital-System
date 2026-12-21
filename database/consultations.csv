@@ -1,0 +1,2 @@
+id,patientId,doctorId,appointmentId,date,symptoms,vitals,diagnosis,notes,tests
+C001,P003,D003,A008,2026-12-22,Not applicable - demo,Not applicable - demo,Not applicable - demo,Not applicable - demo,
