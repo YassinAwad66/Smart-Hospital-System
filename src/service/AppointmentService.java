@@ -193,12 +193,13 @@ public class AppointmentService {
         return result;
     }
 
-    public List<Appointment> bookedToday() {
+    public List<Appointment> bookedToday(String doctorId) {
         List<Appointment> result = new ArrayList<>();
         LocalDate today = LocalDate.now();
 
         for (Appointment appointment : appointmentRepository.findAll()) {
-            if (appointment.getStatus() == AppointmentStatus.BOOKED
+            if (appointment.getDoctorId().equals(doctorId)
+                    && appointment.getStatus() == AppointmentStatus.BOOKED
                     && appointment.getStartTime().toLocalDate().equals(today)) {
                 result.add(appointment);
             }

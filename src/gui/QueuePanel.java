@@ -55,6 +55,7 @@ public class QueuePanel extends JPanel {
 
         doctorList.forEach(doctors::addItem);
         UIKit.styleComboBox(doctors);
+        doctors.addActionListener(e -> refresh());
 
         add(createHeader(), BorderLayout.NORTH);
 
@@ -141,7 +142,10 @@ public class QueuePanel extends JPanel {
 
         model.setRowCount(0);
 
-        List<QueueEntry> entries = queueService.getAllEntries();
+        Doctor doctor = (Doctor) doctors.getSelectedItem();
+        List<QueueEntry> entries = doctor == null
+                ? List.of()
+                : queueService.getAllEntries(doctor.getId());
 
         LocalDate today = LocalDate.now();
 
@@ -231,8 +235,14 @@ public class QueuePanel extends JPanel {
     }
 
     private void checkIn() {
+        Doctor doctor = (Doctor) doctors.getSelectedItem();
+        if (doctor == null) {
+            UIKit.showWarning(this, "Select a doctor first.");
+            return;
+        }
+
         JComboBox<AppointmentChoice> appointmentChoices = new JComboBox<>();
-        for (Appointment appointment : appointments.bookedToday()) {
+        for (Appointment appointment : appointments.bookedToday(doctor.getId())) {
             Patient patient = patients.findById(appointment.getPatientId());
             if (patient != null) {
                 appointmentChoices.addItem(new AppointmentChoice(appointment, patient.getName()));

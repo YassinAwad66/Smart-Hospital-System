@@ -253,23 +253,6 @@ public class QueueService {
         return entry;
     }
 
-    public List<QueueEntry> getWaitingEntries() {
-
-        List<QueueEntry> waitingEntries = new ArrayList<>();
-
-        for (QueueEntry entry : queueRepository.findAll()) {
-            if (entry.getStatus() == QueueEntry.Status.WAITING) {
-                waitingEntries.add(entry);
-            }
-        }
-
-        waitingEntries.sort(
-                Comparator.comparing(QueueEntry::getPriority)
-                        .thenComparing(QueueEntry::getQueueOrderTime));
-
-        return waitingEntries;
-    }
-
     public List<QueueEntry> getAllEntries() {
 
         List<QueueEntry> result = new ArrayList<>();
@@ -292,21 +275,15 @@ public class QueueService {
         return result;
     }
 
-    public int getCountByStatus(QueueEntry.Status status) {
-
-        if (status == null) {
-            return 0;
-        }
-
-        int count = 0;
-
-        for (QueueEntry entry : queueRepository.findAll()) {
-            if (entry.getStatus() == status) {
-                count++;
+    public List<QueueEntry> getAllEntries(String doctorId) {
+        List<QueueEntry> result = new ArrayList<>();
+        for (QueueEntry entry : getAllEntries()) {
+            Appointment appointment = appointmentRepository.findById(entry.getAppointmentId());
+            if (appointment != null && doctorId.equals(appointment.getDoctorId())) {
+                result.add(entry);
             }
         }
-
-        return count;
+        return result;
     }
 
     public boolean updatePriority(String entryId, QueueEntry.Priority priority) {
