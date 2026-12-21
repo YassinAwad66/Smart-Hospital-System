@@ -71,7 +71,7 @@ public class QueueService {
             }
         }
 
-        String id = IdGenerator.next("Q", queueRepository.findAll());
+        String id = UUID.randomUUID().toString();
         String token = generateToken();
 
         QueueEntry entry = new QueueEntry(
@@ -115,38 +115,55 @@ public class QueueService {
         return token;
     }
 
-    public QueueEntry callNext(String doctorId) {
+    public synchronized QueueEntry callNext(String doctorId) {
 
-        if (doctorId == null || doctorId.isBlank()) {
+        String error = Validator.required(doctorId, "Doctor ID");
+
+        if (error != null) {
             return null;
+        }
+
+        List<QueueEntry> entries = queueRepository.findAll();
+
+        for (QueueEntry entry : entries) {
+            if (entry.getStatus() != QueueEntry.Status.CALLED
+                    && entry.getStatus() != QueueEntry.Status.IN_PROGRESS) {
+                continue;
+            }
+
+            // Only consider entries from today
+            if (entry.getCheckInTime() == null
+                    || !entry.getCheckInTime().toLocalDate().equals(LocalDate.now())) {
+                continue;
+            }
+
+            Appointment appointment = appointmentRepository.findById(entry.getAppointmentId());
+            if (appointment != null && doctorId.equals(appointment.getDoctorId())
+                    && (appointment.getStatus() == AppointmentStatus.CHECKED_IN
+                            || appointment.getStatus() == AppointmentStatus.IN_PROGRESS)) {
+                throw new IllegalStateException(
+                        "This doctor already has a called or in-progress patient.");
+            }
         }
 
         QueueEntry nextPatient = null;
 
-        for (QueueEntry entry : queueRepository.findAll()) {
+        for (QueueEntry entry : entries) {
 
             if (entry.getStatus() != QueueEntry.Status.WAITING) {
                 continue;
             }
 
-            if (!entry.getCheckInTime().toLocalDate()
-                    .equals(LocalDate.now())) {
-                continue;
-            }
+            Appointment appointment = appointmentRepository.findById(entry.getAppointmentId());
 
-            Appointment appointment = appointmentRepository
-                    .findById(entry.getAppointmentId());
-
-            if (appointment == null
-                    || appointment.getStatus() != AppointmentStatus.CHECKED_IN
+            if (appointment == null || appointment.getStatus() != AppointmentStatus.CHECKED_IN
                     || !doctorId.equals(appointment.getDoctorId())) {
                 continue;
             }
 
-            if (nextPatient == null
-                    || entry.getPriority()
-                            .compareTo(nextPatient.getPriority()) < 0
-                    || (entry.getPriority() == nextPatient.getPriority()
+            if (nextPatient == null ||
+                    entry.getPriority().compareTo(nextPatient.getPriority()) < 0 ||
+                    (entry.getPriority() == nextPatient.getPriority()
                             && entry.getQueueOrderTime().isBefore(
                                     nextPatient.getQueueOrderTime()))) {
 
@@ -168,20 +185,21 @@ public class QueueService {
         QueueEntry entry = queueRepository.findById(entryId);
 
         if (entry == null) {
-            return;
+            throw new IllegalArgumentException("Queue entry not found.");
         }
 
         if (entry.getStatus() != QueueEntry.Status.CALLED) {
-            return;
+            throw new IllegalStateException("Select a called patient first.");
+        }
+
+        Appointment appointment = appointmentRepository.findById(entry.getAppointmentId());
+        if (appointment == null || appointment.getStatus() != AppointmentStatus.CHECKED_IN) {
+            throw new IllegalStateException("The checked-in appointment could not be found.");
         }
 
         entry.incrementMissedCalls();
 
         if (entry.getMissedCalls() >= 2) {
-            Appointment appointment = appointmentRepository.findById(entry.getAppointmentId());
-            if (appointment == null || appointment.getStatus() != AppointmentStatus.CHECKED_IN) {
-                throw new IllegalStateException("The checked-in appointment could not be found.");
-            }
             appointment.changeStatus(AppointmentStatus.NO_SHOW);
             appointmentRepository.save(appointment);
             entry.setStatus(QueueEntry.Status.NO_SHOW);
@@ -256,7 +274,25 @@ public class QueueService {
     }
 
     public List<QueueEntry> getAllEntries() {
-        return new ArrayList<>(queueRepository.findAll());
+
+        List<QueueEntry> result = new ArrayList<>();
+
+        for (QueueEntry entry : queueRepository.findAll()) {
+
+            // Find the associated appointment
+            Appointment appointment = appointmentRepository
+                    .findById(entry.getAppointmentId());
+
+            // Skip missing or cancelled appointments
+            if (appointment == null
+                    || appointment.getStatus() == AppointmentStatus.CANCELLED) {
+                continue;
+            }
+
+            result.add(entry);
+        }
+
+        return result;
     }
 
     public int getCountByStatus(QueueEntry.Status status) {
