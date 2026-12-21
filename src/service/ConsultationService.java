@@ -112,15 +112,26 @@ public class ConsultationService {
         return appointment;
     }
 
+    /**
+     * Facade entry point for completing a visit across the hospital services.
+     * Validates the request and coordinates saving the visit and its related records.
+     */
     public Consultation completeVisit(
             Consultation consultation,
             Prescription prescription,
             BigDecimal consultationFee,
             List<InvoiceItem> testCharges) {
 
-        // Check the visit details before saving anything.
         validateVisit(consultation);
+        validateCharges(consultationFee, testCharges);
+        Prescription linkedPrescription =
+                preparePrescription(consultation, prescription);
+        return saveCompletedVisit(
+                consultation, linkedPrescription, consultationFee, testCharges);
+    }
 
+    private void validateCharges(
+            BigDecimal consultationFee, List<InvoiceItem> testCharges) {
         // A consultation fee must be zero or more.
         if (consultationFee == null || consultationFee.signum() < 0) {
             throw new HospitalException(
@@ -132,10 +143,13 @@ public class ConsultationService {
             throw new HospitalException(
                     "Test charges must be provided and cannot contain null items.");
         }
+    }
 
-        // Link the prescription to this visit, if one was provided.
-        Prescription linkedPrescription = preparePrescription(consultation, prescription);
-
+    private Consultation saveCompletedVisit(
+            Consultation consultation,
+            Prescription linkedPrescription,
+            BigDecimal consultationFee,
+            List<InvoiceItem> testCharges) {
         // Track what was saved so we can undo it if a later step fails.
         boolean consultationSaved = false;
         boolean prescriptionSubmitted = false;
