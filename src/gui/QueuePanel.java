@@ -15,7 +15,7 @@ public class QueuePanel extends JPanel {
     private final QueueService queueService;
     private final JComboBox<Doctor> doctors = new JComboBox<>();
     private final DefaultTableModel model = new DefaultTableModel(
-            new String[]{"ID", "Token", "Appointment", "Priority", "Status", "Wait"}, 0) {
+            new String[] { "ID", "Token", "Appointment", "Priority", "Status", "Wait" }, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;
@@ -56,8 +56,7 @@ public class QueuePanel extends JPanel {
         footer.add(button("No Response", this::noResponse));
         add(footer, BorderLayout.SOUTH);
 
-        queueService.addListener(() ->
-                SwingUtilities.invokeLater(this::refresh));
+        queueService.addListener(() -> SwingUtilities.invokeLater(this::refresh));
 
         refresh();
     }
@@ -106,31 +105,54 @@ public class QueuePanel extends JPanel {
     }
 
     private void refresh() {
+
         model.setRowCount(0);
 
         List<QueueEntry> entries = queueService.getAllEntries();
+
         long total = 0;
-        int count = 0;
+        int waitingCount = 0;
+        int calledCount = 0;
+        int progressCount = 0;
 
         for (QueueEntry entry : entries) {
-            model.addRow(new Object[]{
-                    entry.getId(), entry.getToken(),
-                    entry.getAppointmentId(), entry.getPriority(),
-                    entry.getStatus(), entry.getWaitingTimeInMinutes()
+
+            if (entry.getCheckInTime() == null
+                    || !entry.getCheckInTime().toLocalDate()
+                            .equals(java.time.LocalDate.now())) {
+                continue;
+            }
+
+            model.addRow(new Object[] {
+                    entry.getId(),
+                    entry.getToken(),
+                    entry.getAppointmentId(),
+                    entry.getPriority(),
+                    entry.getStatus(),
+                    entry.getWaitingTimeInMinutes()
             });
 
             if (entry.getStatus() == QueueEntry.Status.WAITING) {
                 total += entry.getWaitingTimeInMinutes();
-                count++;
+                waitingCount++;
+            }
+
+            if (entry.getStatus() == QueueEntry.Status.CALLED) {
+                calledCount++;
+            }
+
+            if (entry.getStatus() == QueueEntry.Status.IN_PROGRESS) {
+                progressCount++;
             }
         }
 
-        waiting.setText("" + count);
-        called.setText("" + queueService.getCountByStatus(
-                QueueEntry.Status.CALLED));
-        progress.setText("" + queueService.getCountByStatus(
-                QueueEntry.Status.IN_PROGRESS));
-        average.setText((count == 0 ? 0 : total / count) + " min");
+        waiting.setText(String.valueOf(waitingCount));
+        called.setText(String.valueOf(calledCount));
+        progress.setText(String.valueOf(progressCount));
+
+        average.setText(
+                (waitingCount == 0 ? 0 : total / waitingCount)
+                        + " min");
     }
 
     private String selectedId() {
@@ -147,8 +169,7 @@ public class QueuePanel extends JPanel {
 
     private void checkIn() {
         JTextField id = new JTextField(18);
-        JComboBox<QueueEntry.Priority> priority =
-                new JComboBox<>(QueueEntry.Priority.values());
+        JComboBox<QueueEntry.Priority> priority = new JComboBox<>(QueueEntry.Priority.values());
 
         JPanel form = new JPanel(new GridLayout(0, 1, 5, 5));
         form.add(new JLabel("Appointment ID"));
@@ -157,7 +178,8 @@ public class QueuePanel extends JPanel {
         form.add(priority);
 
         if (!UIKit.showFormDialog(this, "Check In",
-                "Enter appointment details.", form, "Check In")) return;
+                "Enter appointment details.", form, "Check In"))
+            return;
 
         QueueEntry entry = queueService.checkIn(
                 id.getText().trim(),
@@ -172,13 +194,14 @@ public class QueuePanel extends JPanel {
 
     private void setPriority() {
         String id = selectedId();
-        if (id == null) return;
+        if (id == null)
+            return;
 
-        JComboBox<QueueEntry.Priority> box =
-                new JComboBox<>(QueueEntry.Priority.values());
+        JComboBox<QueueEntry.Priority> box = new JComboBox<>(QueueEntry.Priority.values());
 
         if (!UIKit.showFormDialog(this, "Set Priority",
-                "Select a priority.", box, "Save")) return;
+                "Select a priority.", box, "Save"))
+            return;
 
         if (!queueService.updatePriority(id,
                 (QueueEntry.Priority) box.getSelectedItem())) {
@@ -205,6 +228,7 @@ public class QueuePanel extends JPanel {
 
     private void noResponse() {
         String id = selectedId();
-        if (id != null) queueService.noResponse(id);
+        if (id != null)
+            queueService.noResponse(id);
     }
 }
