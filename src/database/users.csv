@@ -1,3 +1,0 @@
-id,username,password,role,doctorId,active
-U-ADMIN,admin,admin123,ADMIN,,true
-U001,mahmoud,mahmoud123,RECEPTIONIST,,true
