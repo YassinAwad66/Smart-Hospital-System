@@ -5,7 +5,9 @@ public enum Role {
 
     public boolean canOpen(String screen) {
         return switch (this) {
-            case ADMIN -> oneOf(screen, "Dashboard", "Users", "Doctors", "Reports", "Activity");
+            case ADMIN -> oneOf(screen, "Dashboard", "Users", "Doctors", "Patients",
+                    "Appointments", "Queue", "Schedule", "Consultation", "Pharmacy",
+                    "Billing", "Reports", "Activity");
             case RECEPTIONIST -> oneOf(screen, "Patients", "Appointments", "Queue");
             case DOCTOR -> oneOf(screen, "Queue", "Consultation", "Schedule");
             case PHARMACIST -> oneOf(screen, "Pharmacy");

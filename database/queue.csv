@@ -1,1 +1,2 @@
 id,token,appointmentId,priority,status,checkInTime,queueOrderTime,missedCalls
+Q001,Q001,A013,NORMAL,CALLED,2026-12-21T20:14:17.965231600,2026-12-21T20:14:17.965231600,0
