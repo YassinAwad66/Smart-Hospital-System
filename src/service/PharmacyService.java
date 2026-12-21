@@ -79,6 +79,10 @@ public final class PharmacyService {
                 .toList();
     }
 
+    public List<Prescription> getPrescriptions() {
+        return prescriptions.findAll();
+    }
+
     public List<Medication> inventory() {
         return medications.findAll().stream().map(PharmacyService::copyMedication).toList();
     }

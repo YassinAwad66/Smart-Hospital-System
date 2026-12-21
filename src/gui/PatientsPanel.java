@@ -571,7 +571,6 @@ public class PatientsPanel extends JPanel implements DataListener {
     }
 
     private JComponent detailsTab(Patient p) {
-        JPanel box = UIKit.createCard(new BoxLayout(new JPanel(), BoxLayout.Y_AXIS));
         JPanel inner = new JPanel();
         inner.setOpaque(false);
         inner.setLayout(new BoxLayout(inner, BoxLayout.Y_AXIS));

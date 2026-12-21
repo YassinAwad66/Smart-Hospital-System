@@ -9,7 +9,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.UUID;
+import service.IdGenerator;
 
 /** Invoice aggregate. Construction is performed through the nested Builder. */
 public final class Invoice implements Identifiable, Serializable {
@@ -173,7 +173,7 @@ public final class Invoice implements Identifiable, Serializable {
         private final List<InvoiceItem> items = new ArrayList<>();
         private DiscountPolicy discountPolicy = new DiscountPolicy.NoDiscount();
 
-        public Builder(String patientId) { this(UUID.randomUUID().toString(), patientId); }
+        public Builder(String patientId) { this(IdGenerator.next("INV"), patientId); }
         public Builder(String id, String patientId) {
             if (id == null || id.trim().isEmpty()) throw new IllegalArgumentException("Invoice ID is required.");
             if (patientId == null || patientId.trim().isEmpty()) throw new IllegalArgumentException("Patient ID is required.");

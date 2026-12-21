@@ -70,6 +70,21 @@ public class AdminService {
     public List<Department> getDepartments() { return departments.findAll(); }
     public List<ActivityEntry> getActivity() { requireAdmin(); return activity.findAll(); }
 
+    public String nextUserId() {
+        requireAdmin();
+        return IdGenerator.next("U", users.findAll());
+    }
+
+    public String nextDoctorId() {
+        requireAdmin();
+        return IdGenerator.next("D", doctors.findAll());
+    }
+
+    public String nextDepartmentId() {
+        requireAdmin();
+        return IdGenerator.next("DEP", departments.findAll());
+    }
+
     public void saveUser(User user) {
         requireAdmin();
         if (user == null) throw new HospitalException("User is required.");
@@ -173,7 +188,10 @@ public class AdminService {
     }
 
     private void log(String text) {
-        try { activity.save(new ActivityEntry(currentUser.getUsername(), text)); }
+        try {
+            activity.save(new ActivityEntry(IdGenerator.next("ACT", activity.findAll()),
+                    currentUser.getUsername(), text));
+        }
         catch (HospitalException e) { System.err.println("Could not write activity: " + e.getMessage()); }
     }
 }

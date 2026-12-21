@@ -83,12 +83,7 @@ public class PatientService {
     }
 
     private String nextId() {
-        int highest = patients.findAll().size();
-        for (Patient p : patients.findAll()) {
-            int number = Integer.parseInt(p.getId().substring(2));
-            highest = Math.max(highest, number);
-        }
-        return "P-" + (highest + 1);
+        return IdGenerator.next("P", patients.findAll());
     }
 
     private static String clean(String text) {

@@ -59,6 +59,14 @@ public class ConsultationService {
         return List.copyOf(result);
     }
 
+    public String nextConsultationId() {
+        return IdGenerator.next("C", consultationRepository.findAll());
+    }
+
+    public String nextPrescriptionId() {
+        return IdGenerator.next("RX", pharmacyService.getPrescriptions());
+    }
+
     private Appointment validateVisit(Consultation consultation) {
         if (consultation == null) {
             throw new HospitalException("Consultation is required.");

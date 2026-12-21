@@ -100,7 +100,7 @@ public class AppointmentService {
         validateSlot(doctor, startTime, null);
 
         Appointment appointment = new Appointment(
-                UUID.randomUUID().toString(),
+                nextId(),
                 patientId,
                 doctorId,
                 startTime,
@@ -112,6 +112,10 @@ public class AppointmentService {
         notifyListeners();
 
         return appointment;
+    }
+
+    private String nextId() {
+        return IdGenerator.next("A", appointmentRepository.findAll());
     }
 
     // Reschedule an existing appointment

@@ -229,7 +229,7 @@ public class UsersPanel extends JPanel {
                 String doctorId = selectedRole == Role.DOCTOR && selectedDoctor != null ? selectedDoctor.getId() : null;
                 User user;
                 if (existing == null) {
-                    user = new User(UUID.randomUUID().toString(), username.getText(), new String(chars),
+                    user = new User(service.nextUserId(), username.getText(), new String(chars),
                             selectedRole, doctorId, active.isSelected());
                 } else {
                     user = new User(existing);

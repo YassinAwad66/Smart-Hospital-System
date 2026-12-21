@@ -102,7 +102,8 @@ public class Main {
 
     private static <T extends Identifiable> AuthorizedRepository<T> protect(Repository<T> repository,
             Repository<ActivityEntry> logs, Supplier<User> session, String type, Repository<Appointment> rawAppointments, Repository<Consultation> rawConsultations) {
-        Repository<T> decorator = new ActivityLogRepository<>(repository, logs::save, session, type);
+        Repository<T> decorator = new ActivityLogRepository<>(repository, logs::save, session,
+                () -> IdGenerator.next("ACT", logs.findAll()), type);
         return new AuthorizedRepository<>(decorator, session, type, rawAppointments::findById, rawConsultations::findById);
     }
 }

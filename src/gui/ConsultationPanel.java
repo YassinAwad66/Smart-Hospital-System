@@ -11,7 +11,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 public class ConsultationPanel extends JPanel {
@@ -346,7 +345,7 @@ public class ConsultationPanel extends JPanel {
             return;
         }
 
-        String id = UUID.randomUUID().toString();
+        String id = consultations.nextConsultationId();
         List<InvoiceItem> charges = new ArrayList<>();
         List<PrescriptionItem> meds = new ArrayList<>();
 
@@ -364,7 +363,7 @@ public class ConsultationPanel extends JPanel {
                 diagnosis.getText().trim(), notes.getText().trim(), testNames);
 
         Prescription rx = meds.isEmpty() ? null : new Prescription(
-                UUID.randomUUID().toString(), a.getPatientId(),
+                consultations.nextPrescriptionId(), a.getPatientId(),
                 a.getDoctorId(), meds, LocalDate.now(), id);
 
         consultations.completeVisit(c, rx,

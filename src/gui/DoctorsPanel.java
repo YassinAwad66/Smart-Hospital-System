@@ -191,7 +191,7 @@ public class DoctorsPanel extends JPanel {
         if (!UIKit.showFormDialog(this, "Add Department", "Create a new hospital department.", form, "Save Department")) {
             return;
         }
-        service.saveDepartment(new Department(UUID.randomUUID().toString(), nameField.getText()));
+        service.saveDepartment(new Department(service.nextDepartmentId(), nameField.getText()));
         reloadDepartments();
         refresh();
         UIKit.showSuccess(this, "Department saved.");
@@ -263,7 +263,7 @@ public class DoctorsPanel extends JPanel {
                 Set<DayOfWeek> working = EnumSet.noneOf(DayOfWeek.class);
                 boxes.forEach((day, box) -> { if (box.isSelected()) working.add(day); });
                 Department selected = (Department) department.getSelectedItem();
-                Doctor doctor = new Doctor(existing == null ? UUID.randomUUID().toString() : existing.getId(),
+                Doctor doctor = new Doctor(existing == null ? service.nextDoctorId() : existing.getId(),
                         name.getText(), phone.getText(), selected.getId(), specialty.getText(), working,
                         LocalTime.parse(start.getText().trim()), LocalTime.parse(end.getText().trim()),
                         Integer.parseInt(slot.getText().trim()), new BigDecimal(fee.getText().trim()), active.isSelected());
